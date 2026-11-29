@@ -125,7 +125,7 @@ dev = [
     { name = "plotly" },
     { name = "seaborn", specifier = "==0.13.2" },
 ]
-test = [{ name = "pytest", specifier = ">=8.0" }]
+test = [{ name = "pytest", specifier = ">=9.0" }]
 
 [[package]]
 name = "click"
