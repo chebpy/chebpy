@@ -95,15 +95,51 @@ def validate_artifact_url(value: str) -> dict[str, str]:
     return {"artifact_url": value}
 
 
-def validate_publisher(mode: str, buildable: str, endpoint: str, tag: str, root: Path = Path(".")) -> dict[str, str]:
-    """Resolve publisher outputs, checking metadata and custom-action availability."""
+def _validate_crates(layer: str | None, artifacts: str | None) -> bool:
+    """Decide whether crates.io publishing may run (#1847).
+
+    Opt-in only: ``pypi`` stays the default, and on a Rust project it publishes nothing,
+    because no Python distribution is ever built there. Asking for ``crates`` on any other
+    layer, or without knowing whether crates were built, is a configuration error rather
+    than a silent no-op.
+    """
+    if layer != "rust":
+        message = "RELEASE_PUBLISHER=crates requires the Rust layer"
+        raise PublisherError(message)
+    if artifacts not in {"true", "false"}:
+        message = "Missing or invalid artifacts output"
+        raise PublisherError(message)
+    return artifacts == "true"
+
+
+def validate_publisher(
+    mode: str,
+    buildable: str,
+    endpoint: str,
+    tag: str,
+    root: Path = Path("."),
+    layer: str | None = None,
+    artifacts: str | None = None,
+) -> dict[str, str]:
+    """Resolve publisher outputs, checking metadata and custom-action availability.
+
+    ``layer`` and ``artifacts`` are the build job's outputs of the same names. Only the
+    ``crates`` publisher reads them; the Python publishers decide on ``buildable`` alone.
+    """
     mode = mode or "pypi"
-    if mode not in {"pypi", "custom", "none"}:
-        message = "RELEASE_PUBLISHER must be pypi, custom, or none"
+    if mode not in {"pypi", "custom", "crates", "none"}:
+        message = "RELEASE_PUBLISHER must be pypi, custom, crates, or none"
         raise PublisherError(message)
     if buildable not in {"true", "false"}:
         message = "Missing or invalid buildable output"
         raise PublisherError(message)
+    if mode == "crates":
+        return {
+            "publisher": mode,
+            "should_publish": str(_validate_crates(layer, artifacts)).lower(),
+            "public_pypi": "false",
+            "version": tag.removeprefix("v"),
+        }
     publish = mode != "none" and buildable == "true"
     if mode == "pypi" and publish:
         with (root / "pyproject.toml").open("rb") as stream:
@@ -128,10 +164,17 @@ def validate_publisher(mode: str, buildable: str, endpoint: str, tag: str, root:
     }
 
 
-def require_distributions(directory: Path) -> None:
-    """Require at least one already-built wheel or sdist, without modifying files."""
-    if not any(p.is_file() for pattern in ("*.whl", "*.tar.gz") for p in directory.glob(pattern)):
-        message = "Required dist artifact contains no wheel or sdist"
+def require_distributions(directory: Path, publisher: str = "pypi") -> None:
+    """Require at least one already-built distribution, without modifying files.
+
+    A wheel or sdist for the Python publishers; a ``.crate`` for ``crates``.
+    """
+    if publisher == "crates":
+        patterns, kind = ("*.crate",), "crate"
+    else:
+        patterns, kind = ("*.whl", "*.tar.gz"), "wheel or sdist"
+    if not any(p.is_file() for pattern in patterns for p in directory.glob(pattern)):
+        message = f"Required dist artifact contains no {kind}"
         raise PublisherError(message)
 
 
@@ -145,10 +188,15 @@ def main(argv: Sequence[str] | None = None, environment: Mapping[str, str] | Non
         outputs = {}
         if args.command == "validate-publisher":
             outputs = validate_publisher(
-                env["RELEASE_PUBLISHER"], env["BUILDABLE"], env["PYPI_REPOSITORY_URL"], env["TAG"]
+                env["RELEASE_PUBLISHER"],
+                env["BUILDABLE"],
+                env["PYPI_REPOSITORY_URL"],
+                env["TAG"],
+                layer=env.get("LAYER"),
+                artifacts=env.get("ARTIFACTS"),
             )
         elif args.command == "require-distributions":
-            require_distributions(Path(env["ARTIFACTS_DIR"]))
+            require_distributions(Path(env["ARTIFACTS_DIR"]), env.get("RELEASE_PUBLISHER") or "pypi")
         else:
             outputs = validate_artifact_url(env["ARTIFACT_URL"])
         if outputs:

@@ -49,7 +49,10 @@
 #   - Adds devcontainer image link to GitHub release notes
 #
 # 🚀 Package Publishing:
-#   - RELEASE_PUBLISHER: pypi (default), custom, or none; unknown modes fail closed
+#   - RELEASE_PUBLISHER: pypi (default), custom, crates, or none; unknown modes fail closed.
+#     crates (Rust layer only) runs `cargo publish --workspace` with a crates.io
+#     trusted-publishing token; crates.io allows that only for a crate that already exists,
+#     so publish the first version by hand and then add this workflow as its trusted publisher
 #   - pypi retains the private classifier skip and OIDC/token-based feed support
 #   - custom explicitly permits private distributions and requires the repo-owned
 #     .github/actions/release-publish composite action; no implementation is shipped
@@ -138,7 +141,7 @@ permissions:
 # workflow's RHIZA_TASK, and moved with them by the same Renovate rule, so the release and CI
 # run one version of the check rather than two.
 env:
-  RHIZA_TASK: rhiza-task@1.12.0
+  RHIZA_TASK: rhiza-task@1.14.0
 
 jobs:
   tag:
@@ -295,6 +298,8 @@ jobs:
       attestations: write   # SLSA provenance + SBOM attestations (public repos only)
     outputs:
       buildable: ${{ steps.buildable.outputs.buildable }}
+      layer: ${{ steps.buildable.outputs.layer }}
+      artifacts: ${{ steps.buildable.outputs.artifacts }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -313,7 +318,7 @@ jobs:
         with:
           # No cache in a release: a tag-triggered job must not restore one a PR run wrote.
           enable-cache: false
-          version: "0.13.10"
+          version: "0.13.12"
 
       - name: Validate consumer dependency setup
         if: ${{ vars.RHIZA_SETUP_ENABLED == 'true' }}
@@ -394,21 +399,80 @@ jobs:
           fi
           echo "Version verified: $PROJECT_VERSION matches tag (normalized: $NORMALIZED_TAG)"
 
-      - name: Detect buildable Python package
+      - name: Detect what the release builds
         id: buildable
+        # The language layer comes from rhiza-task itself, so this step and the tasks below
+        # cannot disagree about it. The outputs:
+        #   layer     -- python, rust or go
+        #   manifest  -- the layer's manifest exists; without one there is nothing to describe
+        #   builds    -- `dist-check` has something to build or verify
+        #   buildable -- a Python distribution, the only kind the publish job uploads
+        #   artifacts -- dist/ will hold files to attest and attach (Python dists, Rust crates);
+        #                a Go module is served from its tag, so it has none
         run: |
-          if [[ -f pyproject.toml ]] && grep -q '^\[build-system\]' pyproject.toml; then
-            echo "buildable=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "buildable=false" >> "$GITHUB_OUTPUT"
+          LAYER=$(uvx "$RHIZA_TASK" print layers)
+          case "$LAYER" in
+            python) MANIFEST=pyproject.toml ;;
+            rust) MANIFEST=Cargo.toml ;;
+            go) MANIFEST=go.mod ;;
+            *)
+              echo "::error::Expected exactly one language layer (python, rust or go), got '$LAYER'"
+              exit 1
+              ;;
+          esac
+          MANIFEST_FOUND=false
+          [[ -f "$MANIFEST" ]] && MANIFEST_FOUND=true
+          BUILDABLE=false
+          if [[ "$LAYER" == python ]] && [[ -f pyproject.toml ]] && grep -q '^\[build-system\]' pyproject.toml; then
+            BUILDABLE=true
           fi
+          case "$LAYER" in
+            python) BUILDS=$BUILDABLE; ARTIFACTS=$BUILDABLE ;;
+            rust) BUILDS=$MANIFEST_FOUND; ARTIFACTS=$MANIFEST_FOUND ;;
+            go) BUILDS=$MANIFEST_FOUND; ARTIFACTS=false ;;
+          esac
+          {
+            echo "layer=$LAYER"
+            echo "manifest=$MANIFEST_FOUND"
+            echo "builds=$BUILDS"
+            echo "buildable=$BUILDABLE"
+            echo "artifacts=$ARTIFACTS"
+          } >> "$GITHUB_OUTPUT"
+          echo "layer=$LAYER manifest=$MANIFEST_FOUND builds=$BUILDS buildable=$BUILDABLE artifacts=$ARTIFACTS"
+
+      # The Rust and Go toolchains. uv provisions Python itself, so that layer needs nothing
+      # here. No caches: a tag-triggered job must not restore one a PR run wrote. With no
+      # `toolchain:` input the action reads rust-toolchain.toml, which is what pins it.
+      - name: Install the Rust toolchain
+        if: steps.buildable.outputs.layer == 'rust'
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+        with:
+          cache: false
+
+      # `cargo-tools` installs every subcommand the layer's gates use and bootstraps
+      # cargo-binstall whenever it is absent, building it from source; prebuilt binaries
+      # take seconds instead.
+      - name: Install the cargo subcommands
+        if: steps.buildable.outputs.layer == 'rust'
+        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: cargo-binstall,cargo-nextest,cargo-llvm-cov,cargo-deny,cargo-machete,cargo-cyclonedx
+
+      - name: Install Go
+        if: steps.buildable.outputs.layer == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
 
       - name: Build and validate distributions
-        if: steps.buildable.outputs.buildable == 'true'
+        if: steps.buildable.outputs.builds == 'true'
         env:
           UV_EXTRA_INDEX_URL: ${{ secrets.UV_EXTRA_INDEX_URL || env.UV_EXTRA_INDEX_URL }}
-        # `dist-check` builds into dist/ and then reads the artifacts back before anything is
-        # uploaded (#1743): every declared licence file must be in each archive and recorded as
+        # One task in every layer: Rust packages each publishable crate into dist/; Go
+        # verifies the module and builds every package, producing nothing to upload. For
+        # Python, `dist-check` builds into dist/ and then reads the artifacts back before
+        # anything is uploaded (#1743): every declared licence file must be in each archive and recorded as
         # a License-File, and a wheel rebuilt from the sdist -- outside the checkout, with
         # version overrides removed -- must agree with the rest. dist/ is left holding exactly
         # what passed, and that folder is what the jobs below publish; nothing rebuilds it.
@@ -462,35 +526,61 @@ jobs:
           print(f"Built distribution verified at {expected}")
           ' "$TAG_VERSION"
 
-      - name: Install Python for SBOM generation
-        if: hashFiles('pyproject.toml') != ''
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version-file: .python-version
-
-      - name: Sync environment for SBOM generation
-        if: hashFiles('pyproject.toml') != ''
+      - name: Verify built crates match the tag
+        if: steps.buildable.outputs.layer == 'rust' && steps.buildable.outputs.builds == 'true'
         env:
-          UV_EXTRA_INDEX_URL: ${{ secrets.UV_EXTRA_INDEX_URL || env.UV_EXTRA_INDEX_URL }}
+          TAG: ${{ needs.tag.outputs.tag }}
         run: |
-          uv sync --all-extras --all-groups --frozen
+          # cargo names a package `{name}-{version}.crate`, so the version is a suffix. Every
+          # publishable crate in a workspace is checked, not just the root one.
+          TAG_VERSION="${TAG#v}"
+          shopt -s nullglob
+          CRATES=(dist/*.crate)
+          if [[ ${#CRATES[@]} -eq 0 ]]; then
+            echo "::error::dist-check produced no crate in dist/ -- there is nothing to verify"
+            exit 1
+          fi
+          STATUS=0
+          for CRATE in "${CRATES[@]}"; do
+            case "$(basename "$CRATE")" in
+              *-"$TAG_VERSION".crate) echo "$CRATE: $TAG_VERSION" ;;
+              *)
+                echo "::error::$(basename "$CRATE") does not carry the release version $TAG_VERSION -- bump Cargo.toml before tagging"
+                STATUS=1
+                ;;
+            esac
+          done
+          exit "$STATUS"
+
+      - name: Verify the Go version constant matches the tag
+        # A Go module's version is its tag; go-core's internal/version/version.go is the one
+        # place the tree carries it, rewritten by the release flow. A project that deleted
+        # it has nothing to compare.
+        if: steps.buildable.outputs.layer == 'go' && hashFiles('internal/version/version.go') != ''
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          TAG_VERSION="${TAG#v}"
+          if ! grep -Eq "^const Version = \"${TAG_VERSION//./\\.}\"$" internal/version/version.go; then
+            echo "::error::internal/version/version.go does not hold Version = \"$TAG_VERSION\": $(grep -E '^const Version' internal/version/version.go || echo 'no const Version line')"
+            exit 1
+          fi
+          echo "internal/version/version.go verified at $TAG_VERSION"
 
       - name: Generate SBOM (CycloneDX)
-        if: hashFiles('pyproject.toml') != ''
-        run: |
-          printf "[INFO] Generating SBOM in CycloneDX format...\n"
-          # Note: uvx caches the tool environment, so the second call is fast
-          uvx --from 'cyclonedx-bom>=7.0.0' cyclonedx-py environment --pyproject pyproject.toml --of JSON -o sbom.cdx.json
-          uvx --from 'cyclonedx-bom>=7.0.0' cyclonedx-py environment --pyproject pyproject.toml --of XML -o sbom.cdx.xml
-          printf "[INFO] SBOM generation complete\n"
-          printf "Generated files:\n"
-          ls -lh sbom.cdx.*
+        # rhiza-task's `sbom` writes sbom.cdx.json in every layer: cyclonedx-py over the
+        # project's own .venv, cargo-cyclonedx, cyclonedx-gomod. Until #1847 this step ran
+        # `cyclonedx-py environment` with no path, which describes the interpreter it runs
+        # in -- uvx's tool environment, cyclonedx-bom included -- not the project.
+        # `--strict`: an SBOM that described nothing must not be attested as a pass.
+        if: steps.buildable.outputs.manifest == 'true'
+        env:
+          UV_EXTRA_INDEX_URL: ${{ secrets.UV_EXTRA_INDEX_URL || env.UV_EXTRA_INDEX_URL }}
+        run: uvx "$RHIZA_TASK" sbom --strict
 
       - name: Attest SBOM
-        # Attest only the JSON format as it's the canonical machine-readable format.
-        # The XML format is provided for compatibility but doesn't need separate attestation.
         id: attest-sbom
-        if: hashFiles('pyproject.toml') != '' && github.event.repository.private == false
+        if: steps.buildable.outputs.manifest == 'true' && github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: sbom.cdx.json
@@ -502,24 +592,23 @@ jobs:
         # (no [build-system], so no dist/*.intoto.jsonl provenance) would
         # otherwise ship releases without any signature asset, which fails
         # OpenSSF Scorecard's Signed-Releases check.
-        if: hashFiles('pyproject.toml') != '' && github.event.repository.private == false
+        if: steps.buildable.outputs.manifest == 'true' && github.event.repository.private == false
         env:
           BUNDLE_PATH: ${{ steps.attest-sbom.outputs.bundle-path }}
         run: cp "$BUNDLE_PATH" sbom.cdx.json.sigstore.json
 
       - name: Upload SBOM artifacts
-        if: hashFiles('pyproject.toml') != ''
+        if: steps.buildable.outputs.manifest == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: |
             sbom.cdx.json
-            sbom.cdx.xml
             sbom.cdx.json.sigstore.json
 
       - name: Generate SLSA provenance attestations
         id: provenance
-        if: steps.buildable.outputs.buildable == 'true' && github.event.repository.private == false
+        if: steps.buildable.outputs.artifacts == 'true' && github.event.repository.private == false
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
@@ -528,13 +617,13 @@ jobs:
         # Attach the SLSA provenance bundle to the release as a recognised
         # signature asset (*.intoto.jsonl) so consumers — and OpenSSF
         # Scorecard's Signed-Releases check — can verify the artifacts.
-        if: steps.buildable.outputs.buildable == 'true' && github.event.repository.private == false
+        if: steps.buildable.outputs.artifacts == 'true' && github.event.repository.private == false
         env:
           BUNDLE_PATH: ${{ steps.provenance.outputs.bundle-path }}
         run: cp "$BUNDLE_PATH" dist/provenance.intoto.jsonl
 
       - name: Upload dist artifact
-        if: steps.buildable.outputs.buildable == 'true'
+        if: steps.buildable.outputs.artifacts == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -572,7 +661,7 @@ jobs:
         run: uvx git-cliff --latest --output RELEASE_NOTES.md
 
       - name: Download SBOM artifact
-        # Downloads sbom.cdx.json and sbom.cdx.xml into sbom/ directory
+        # Downloads sbom.cdx.json and its attestation bundle into sbom/
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sbom
@@ -582,7 +671,7 @@ jobs:
       - name: Download dist artifact
         # Brings in provenance.intoto.jsonl (and the built distributions) staged
         # by the build job, so the SLSA provenance ships as a release asset.
-        if: needs.build.outputs.buildable == 'true'
+        if: needs.build.outputs.artifacts == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist
@@ -633,7 +722,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: jebel-quant/rhiza
-          ref: 3819c35933d428626076e87345de59b81bb161ed
+          ref: 9b5c597e1f945df932186b089ba247614a966c65
           path: .rhiza-release-tools
           sparse-checkout: bundles/github/.rhiza/scripts
           persist-credentials: false
@@ -644,6 +733,8 @@ jobs:
           RELEASE_PUBLISHER: ${{ vars.RELEASE_PUBLISHER }}
           PYPI_REPOSITORY_URL: ${{ vars.PYPI_REPOSITORY_URL }}
           BUILDABLE: ${{ needs.build.outputs.buildable }}
+          LAYER: ${{ needs.build.outputs.layer }}
+          ARTIFACTS: ${{ needs.build.outputs.artifacts }}
           TAG: ${{ needs.tag.outputs.tag }}
         run: |
           python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py validate-publisher
@@ -659,6 +750,7 @@ jobs:
         if: steps.publisher.outputs.should_publish == 'true'
         env:
           ARTIFACTS_DIR: ${{ github.workspace }}/release-dist
+          RELEASE_PUBLISHER: ${{ steps.publisher.outputs.publisher }}
         run: |
           python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py require-distributions
 
@@ -692,6 +784,35 @@ jobs:
           tag: ${{ needs.tag.outputs.tag }}
           version: ${{ steps.publisher.outputs.version }}
           credentials: ${{ secrets.RELEASE_PUBLISH_CREDENTIALS }}
+
+      # crates.io (#1847). cargo publishes from the tagged source rather than uploading the
+      # .crate the build job validated: there is no upload-a-file command. It packages the
+      # same tree with the same cargo, and the dist artifact is still required above, so a
+      # release whose build packaged nothing cannot reach this step.
+      - name: Install the Rust toolchain
+        if: steps.publisher.outputs.should_publish == 'true' && steps.publisher.outputs.publisher == 'crates'
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
+        with:
+          cache: false
+
+      # Trusted publishing: a token minted from this job's OIDC identity, valid for minutes,
+      # so no long-lived CARGO_REGISTRY_TOKEN secret exists to leak.
+      - name: Authenticate to crates.io
+        id: crates_auth
+        if: steps.publisher.outputs.should_publish == 'true' && steps.publisher.outputs.publisher == 'crates'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish to crates.io
+        if: steps.publisher.outputs.should_publish == 'true' && steps.publisher.outputs.publisher == 'crates'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates_auth.outputs.token }}
+        # `--workspace` publishes every publishable member in dependency order and skips
+        # `publish = false` ones, the set dist-check packaged. `--locked` when a lockfile is
+        # committed, as dist-check did.
+        run: |
+          LOCKED=()
+          [[ -f Cargo.lock ]] && LOCKED=(--locked)
+          cargo publish --workspace "${LOCKED[@]}"
 
       - name: Validate publisher artifact URL
         id: artifact_url
