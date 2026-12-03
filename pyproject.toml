@@ -64,6 +64,12 @@ packages = ["src/chebpy"]
 # command line, which outranks the config file.
 coverage-fail-under = 100
 
+# matplotlib >= 3.11 puts the full text of every bundled license in its License metadata,
+# including FreeType's "FTL OR GPL-2.0-or-later". `pip-licenses --partial-match` then hits
+# "GPL" and fails the scan. FreeType is dual-licensed and matplotlib ships it under FTL,
+# so this is a false positive. rhiza-task still appends docutils itself (marimo).
+license-ignore-packages = ["matplotlib"]
+
 # Was: `TYPECHECKER ?= both` in .rhiza/make.d/python.mk. CLI default: "ty".
 # Without it `typecheck` runs ty alone and mypy --strict -- which CLAUDE.md requires and
 # which [tool.mypy] here configures -- never runs at all. Note this is also *stricter* than
@@ -98,9 +104,6 @@ pytest-rhiza = "pytest-rhiza==0.6.0"
 #   rhiza-checks           the make layer accumulated five modules via `RHIZA_CHECKS +=`
 #                          across python.mk/quality.mk/test.mk; rhiza-task derives the
 #                          identical five from `layers = ["python"]`.
-#   license-ignore-packages  the only `+=` was `docutils` in the template's own marimo.mk,
-#                          and rhiza-task appends docutils itself when marimo is in the
-#                          task registry. chebpy wraps no GPL distribution.
 #   python-version         `.python-version` says 3.12 and rhiza-task reads that file.
 #   license-fail-on, tests-folder, book-output, zensical-version, paper-folder,
 #   uv-sync-args           all matched the make layer's values already.
