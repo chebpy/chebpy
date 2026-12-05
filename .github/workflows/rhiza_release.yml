@@ -318,7 +318,7 @@ jobs:
         with:
           # No cache in a release: a tag-triggered job must not restore one a PR run wrote.
           enable-cache: false
-          version: "0.13.12"
+          version: "0.13.13"
 
       - name: Validate consumer dependency setup
         if: ${{ vars.RHIZA_SETUP_ENABLED == 'true' }}

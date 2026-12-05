@@ -26,7 +26,7 @@ INSTALL_DIR ?= $(abspath ./bin)
 # The uv the bootstrap below installs when none is on PATH. Pinned like `RHIZA_TASK`, so a
 # fresh runner gets the same uv on every run rather than whatever astral released last; the
 # root renovate.json moves it (#1797).
-UV_VERSION ?= 0.13.12
+UV_VERSION ?= 0.13.13
 UVX ?= $(shell command -v uvx 2>/dev/null || echo $(INSTALL_DIR)/uvx)
 export PATH := $(INSTALL_DIR):$(PATH)
 
