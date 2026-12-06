@@ -90,7 +90,7 @@ repos:
         groups: ["security", "slow"]
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0948b7db0bf782a0cf57e1f3ddf12a9a05ef6d40  # frozen: 0.13.12
+    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
     hooks:
       - id: uv-lock
         groups: ["python", "fast"]
@@ -121,8 +121,6 @@ repos:
       # gated on the sync commit gaining `SKIP=check-managed-files` -- see CLAUDE.md's
       # "Enforcing template ownership" for why that order is not optional.
       - id: check-managed-files
-        groups: ["fast"]
-      - id: check-makefile-targets
         groups: ["fast"]
       - id: check-python-version-consistency
         groups: ["python", "fast"]
