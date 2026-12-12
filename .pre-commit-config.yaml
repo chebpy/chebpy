@@ -35,7 +35,7 @@ repos:
         groups: ["fast"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
     hooks:
       - id: ruff
         args: [ --fix, --exit-non-zero-on-fix, --unsafe-fixes ]
@@ -90,7 +90,7 @@ repos:
         groups: ["security", "slow"]
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: a4082238db3c89d91d857df2399780762c2cdf73  # frozen: 0.13.13
+    rev: 2eebb15a678f00f4bbce9fd2eea72aa5213b3dbd  # frozen: 0.13.15
     hooks:
       - id: uv-lock
         groups: ["python", "fast"]
@@ -104,7 +104,7 @@ repos:
         groups: ["python", "lint", "slow"]
 
   - repo: https://github.com/Jebel-Quant/rhiza-hooks
-    rev: c57784340d04eb7eeb57665f2cb5a93cda1efbea  # frozen: v1.3.2
+    rev: 26508c4b9937614ea5428bd7c85607e2dca13c73  # frozen: v2.0.0
     hooks:
       # Migrated from rhiza
       - id: check-rhiza-workflow-names
@@ -113,6 +113,12 @@ repos:
         groups: ["fast"]
       # Additional utility hooks
       - id: check-rhiza-config
+        groups: ["fast"]
+      # check-template-lock-ref fails when template.yml's ref or repository disagrees with
+      # template.lock: a hand bump of `ref:` that was never synced, so the repo claims a
+      # template release its managed files are not on. It triggers on the lock only, so
+      # /rhiza:update's ref-only commit passes and its sync commit is checked.
+      - id: check-template-lock-ref
         groups: ["fast"]
       # check-managed-files refuses a commit touching any path in .rhiza/template.lock's
       # `files:` list (minus `exclude:` in template.yml), enforcing the rule every managed

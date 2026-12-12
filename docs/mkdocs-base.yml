@@ -85,9 +85,15 @@ markdown_extensions:
   - def_list
   - footnotes
   - md_in_html
+  # GitHub's heading anchors, because docs/index.md includes README.md and a README's
+  # links are written for GitHub: "## 🌟 Why Rhiza?" is `#-why-rhiza` there, and the
+  # default slugifier's `why-rhiza` left every such link dead on the home page.
   - toc:
       permalink: true
       toc_depth: 3
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
   - pymdownx.betterem
   - pymdownx.caret
   - pymdownx.details
