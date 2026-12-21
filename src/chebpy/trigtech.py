@@ -674,7 +674,7 @@ class Trigtech(Smoothfun, ABC):
         # Discard negligible imaginary parts for conjugate-symmetric coefficients
         max_real = float(np.max(np.abs(np.real(vals))))
         if float(np.max(np.abs(np.imag(vals)))) < 1e-10 * max(max_real, 1.0):
-            return np.real(vals)
+            return cast(np.ndarray, np.real(vals))
         return cast(np.ndarray, vals)
 
     # ------------------------------------------------------------------
