@@ -379,7 +379,7 @@ class DoubleSlitMap:
         a_p = self.params.alpha
         z_plus = np.pi * (s + 0.5) / a_p
         z_minus = np.pi * (s - 0.5) / a_p
-        return (a_p / np.pi) * (np.logaddexp(0.0, z_plus) - np.logaddexp(0.0, z_minus))
+        return cast(np.ndarray, (a_p / np.pi) * (np.logaddexp(0.0, z_plus) - np.logaddexp(0.0, z_minus)))
 
     def _du_ds(self, s: np.ndarray) -> np.ndarray:
         """Derivative ``du/ds = sigmoid(z_plus) - sigmoid(z_minus)``."""
@@ -388,7 +388,7 @@ class DoubleSlitMap:
         z_minus = np.pi * (s - 0.5) / a_p
         sig_plus = np.where(z_plus >= 0.0, 1.0 / (1.0 + np.exp(-z_plus)), np.exp(z_plus) / (1.0 + np.exp(z_plus)))
         sig_minus = np.where(z_minus >= 0.0, 1.0 / (1.0 + np.exp(-z_minus)), np.exp(z_minus) / (1.0 + np.exp(z_minus)))
-        return sig_plus - sig_minus
+        return cast(np.ndarray, sig_plus - sig_minus)
 
     # IntervalMap protocol ---------------------------------------------
     def formap(self, y: float | np.ndarray) -> Any:
