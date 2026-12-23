@@ -1,7 +1,7 @@
-sha: 8fab245111f9126f612440b2f03ff23155ac78f1
+sha: 1c631691ea69731543057eddf9e694d264c20ebe
 repo: jebel-quant/rhiza
 host: github
-ref: v1.15.3
+ref: v1.16.0
 include: []
 exclude:
 - .github/CONFIG.md
@@ -37,6 +37,7 @@ files:
 - .pre-commit-config.yaml
 - .python-version
 - .rhiza/scripts/conda_recipe.py
+- .rhiza/scripts/grayskull-requirements.txt
 - .rhiza/scripts/release_publish.py
 - .rhiza/semgrep.yml
 - Makefile
@@ -48,5 +49,5 @@ files:
 - ruff.toml
 - tests/test_rhiza_imports.py
 - tests/test_rhiza_packaging.py
-synced_at: '2026-12-20T11:25:38Z'
+synced_at: '2026-12-23T12:54:52Z'
 strategy: merge

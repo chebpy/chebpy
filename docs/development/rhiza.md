@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2025 Jebel Quant Research -->
+<!-- SPDX-License-Identifier: MIT -->
+
 # Rhiza documentation
 
 Your development tooling — the `Makefile` front door, the gates behind `make all`, the CI

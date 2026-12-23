@@ -1,3 +1,6 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
+#
 # This file is part of the jebel-quant/rhiza repository
 # (https://github.com/jebel-quant/rhiza).
 #
@@ -29,7 +32,7 @@ permissions:
 
 jobs:
   book:
-    uses: jebel-quant/rhiza/.github/workflows/rhiza_book.yml@v1.15.3
+    uses: jebel-quant/rhiza/.github/workflows/rhiza_book.yml@v1.16.0
     # Forwarded explicitly: `secrets: inherit` only reaches a reusable workflow in the
     # caller's own organisation or enterprise (#1689). A secret this repository has not
     # defined arrives empty and the workflow falls back to `github.token`.

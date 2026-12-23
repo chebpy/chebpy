@@ -1,3 +1,6 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
+#
 # This file is part of the jebel-quant/rhiza repository
 # (https://github.com/jebel-quant/rhiza).
 #
@@ -101,9 +104,9 @@ jobs:
           python-version-file: .python-version
 
       - name: Install grayskull
-        # Pinned, and kept in step with rhiza_release.yml: grayskull 3.2 changed its default
+        # Locked by hash, from the file rhiza_release.yml also uses: grayskull 3.2 changed its default
         # output to a V1 recipe.yaml, which broke the release's conda job once already (#1701).
-        run: python -m pip install "grayskull==3.2.0"
+        run: python -m pip install --require-hashes -r .rhiza-conda-tools/.rhiza/scripts/grayskull-requirements.txt
 
       - name: Generate conda recipe with grayskull
         env:
