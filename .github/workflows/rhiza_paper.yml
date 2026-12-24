@@ -42,7 +42,7 @@ on:
 
 jobs:
   paper:
-    uses: jebel-quant/rhiza/.github/workflows/rhiza_paper.yml@v1.16.0
+    uses: jebel-quant/rhiza/.github/workflows/rhiza_paper.yml@v1.17.0
     # `contents: write` is for the `paper` branch publish and nothing else. A pull request
     # never reaches that step, so the scope is unused on every PR run.
     permissions:

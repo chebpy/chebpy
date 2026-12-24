@@ -25,10 +25,8 @@
 #   3. 📦 Generate SBOM - Create Software Bill of Materials (CycloneDX format)
 #   4. 📝 Draft Release - Create draft GitHub release with build artifacts and SBOM
 #   5. 🚀 Publish package - PyPI-compatible upload, repository-owned action, or none
-#   6. 📦 Generate Conda Recipe - Generate a conda-forge recipe artifact with grayskull
-#      (conditional; generation only -- nothing is published to conda-forge)
-#   7. 🐳 Publish Devcontainer - Build and publish devcontainer image (conditional)
-#   8. ✅ Finalize Release - Publish the GitHub release with links
+#   6. 🐳 Publish Devcontainer - Build and publish devcontainer image (conditional)
+#   7. ✅ Finalize Release - Publish the GitHub release with links
 #
 # 📄 CHANGELOG: not updated here. The release process (rhiza-claude `/release`)
 # folds a freshly generated CHANGELOG.md into the version-bump commit before the
@@ -64,17 +62,6 @@
 #     artifact-url (one public credential-free HTTPS URL) for the release notes
 #   - required downloads and failed uploads fail the release; none skips package upload
 #
-# 📦 Conda Recipe Generation (generation only -- not conda-forge publication):
-#   - Runs only when publishing to the default public PyPI endpoint succeeds
-#   - Uses grayskull to generate a conda-forge compatible recipe for the tagged version
-#   - Verifies the recipe's version, sdist filename and SHA256 against PyPI's record of that release
-#   - Uploads conda-recipe/meta.yaml as a workflow artifact; it publishes nothing to conda-forge.
-#     A package reaches conda-forge only through a feedstock: the first release via a
-#     conda-forge/staged-recipes PR, later ones via the feedstock's autotick bot.
-#   - Shares .rhiza/scripts/conda_recipe.py with rhiza_conda_recipe.yml, which regenerates the
-#     recipe for an existing release without rebuilding or republishing anything
-#   - Non-blocking: a failure here never keeps the GitHub release in draft (#1537)
-#
 # 🔐 Security:
 #   - No PyPI credentials stored; relies on Trusted Publishing via GitHub OIDC
 #   - For custom feeds, PYPI_TOKEN secret is used with default username __token__
@@ -88,7 +75,6 @@
 #     derive from the VCS (hatch-vcs, setuptools-scm). A derived version is checked
 #     against the tag on the built distribution rather than in the file.
 #   - Package registered on PyPI as Trusted Publisher (for PyPI publishing)
-#   - Conda recipe generation is optional and only runs when PyPI publishing is active
 #   - PUBLISH_DEVCONTAINER variable set to "true" (for devcontainer publishing)
 #   - .devcontainer/devcontainer.json file (for devcontainer publishing)
 #
@@ -825,96 +811,6 @@ jobs:
         run: |
           python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py validate-artifact-url
 
-  conda:
-    name: Generate Conda Recipe (artifact only, not published)
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-    needs: [tag, pypi]
-    permissions:
-      contents: read   # Generates a recipe and uploads it as a workflow artifact only
-    outputs:
-      should_generate: ${{ steps.check_conda.outputs.should_generate }}
-
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout Code
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-          ref: refs/tags/${{ needs.tag.outputs.tag }}
-          fetch-depth: 0
-
-      - name: Check if conda recipe should be generated
-        id: check_conda
-        env:
-          PUBLISH_CONDA: ${{ vars.PUBLISH_CONDA }}
-          SHOULD_PUBLISH: ${{ needs.pypi.outputs.should_publish }}
-          PUBLIC_PYPI: ${{ needs.pypi.outputs.public_pypi }}
-          PUBLISH_RESULT: ${{ needs.pypi.result }}
-        run: |
-          PUBLISH_CONDA="${PUBLISH_CONDA:-true}"
-          if [[ "$PUBLISH_CONDA" == "true" && "$SHOULD_PUBLISH" == "true" && "$PUBLIC_PYPI" == "true" && "$PUBLISH_RESULT" == "success" ]]; then
-            echo "should_generate=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_generate=false" >> "$GITHUB_OUTPUT"
-            echo "⏭️ Skipping conda recipe generation (PUBLISH_CONDA not true, or PyPI publish disabled or failed)"
-          fi
-
-      - name: Checkout conda recipe tooling
-        if: steps.check_conda.outputs.should_generate == 'true'
-        # The workflow's own commit, not the release tag. conda_recipe.py is synced by the
-        # `github` bundle together with this file, so the commit this workflow was read from
-        # always carries the matching script -- while a release tag, especially an older one
-        # being regenerated, may predate it.
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          ref: ${{ github.sha }}
-          path: .rhiza-conda-tools
-          persist-credentials: false
-
-      - name: Set up Python
-        if: steps.check_conda.outputs.should_generate == 'true'
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version-file: .python-version
-
-      - name: Install grayskull
-        if: steps.check_conda.outputs.should_generate == 'true'
-        # Locked by hash: grayskull 3.2 changed its default output from meta.yaml to a V1
-        # recipe.yaml that needs conda-recipe-manager, so an unpinned install
-        # silently broke this job (#1701). Bump deliberately, together with the
-        # flags in the next step.
-        run: python -m pip install --require-hashes -r .rhiza-conda-tools/.rhiza/scripts/grayskull-requirements.txt
-
-      - name: Generate conda recipe with grayskull
-        if: steps.check_conda.outputs.should_generate == 'true'
-        env:
-          TAG: ${{ needs.tag.outputs.tag }}
-        # Asks grayskull for exactly `<name>==<tag version>` and retries while PyPI metadata
-        # propagates. The logic lives in conda_recipe.py so rhiza_conda_recipe.yml, which
-        # regenerates a recipe for an existing release, runs the identical code (#1746).
-        run: python .rhiza-conda-tools/.rhiza/scripts/conda_recipe.py generate
-
-      - name: Verify conda recipe against the published sdist
-        if: steps.check_conda.outputs.should_generate == 'true'
-        env:
-          TAG: ${{ needs.tag.outputs.tag }}
-          PYPI_JSON_API: https://pypi.org/pypi
-        # Version, sdist filename and SHA256 must match PyPI's record of this release, so an
-        # older release's recipe never counts as success while metadata propagates (#1746).
-        run: python .rhiza-conda-tools/.rhiza/scripts/conda_recipe.py verify
-
-      - name: Upload conda recipe artifact
-        if: steps.check_conda.outputs.should_generate == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: conda-recipe
-          path: conda-recipe/meta.yaml
-
   devcontainer:
     name: Publish Devcontainer Image
     timeout-minutes: 60
@@ -1025,12 +921,12 @@ jobs:
     name: Finalise Release
     timeout-minutes: 10
     runs-on: ubuntu-latest
-    needs: [tag, build, draft-release, pypi, conda, devcontainer]
-    # A status function overrides GitHub's implicit success() over all dependencies:
-    # optional conda failures must not strand a published package's release (#1537).
-    # !cancelled() also prevents finalisation after cancellation, unlike always().
-    # Only conda is optional. A failed upload must leave the release as a draft, even
-    # when another publisher succeeds. Disabled uploads complete their jobs successfully.
+    needs: [tag, build, draft-release, pypi, devcontainer]
+    # Every job must have succeeded. A failed upload leaves the release as a draft, even when
+    # another publisher succeeds; disabled uploads complete their jobs successfully. An
+    # optional job does not belong in this workflow: one that failed after the upload once
+    # stranded a published package's release (#1537). !cancelled() prevents finalisation after
+    # cancellation, unlike always().
     if: ${{ !cancelled() && needs.tag.result == 'success' && needs.build.result == 'success' && needs.draft-release.result == 'success' && needs.pypi.result == 'success' && needs.devcontainer.result == 'success' }}
     permissions:
       contents: write   # Needed to undraft/publish the GitHub release
@@ -1102,29 +998,6 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Generate Conda Recipe Note
-        id: conda_link
-        # Generation is not publication: the note says where the recipe is and that conda-forge
-        # still has to receive it through a feedstock. A failed generation is reported with the
-        # retry path rather than silently omitted, because conda never blocks the release (#1537).
-        if: needs.conda.outputs.should_generate == 'true' && (needs.conda.result == 'success' || needs.conda.result == 'failure')
-        env:
-          CONDA_RESULT: ${{ needs.conda.result }}
-          TAG: ${{ needs.tag.outputs.tag }}
-        run: |
-          {
-            echo "message<<EOF"
-            echo "### Conda-forge Recipe (not published to conda-forge)"
-            echo ""
-            if [[ "$CONDA_RESULT" == "success" ]]; then
-              echo "A conda-forge recipe for $TAG was generated with grayskull, verified against the PyPI sdist, and uploaded as the \`conda-recipe\` workflow artifact."
-              echo "Nothing was published to conda-forge: submit a new package through conda-forge/staged-recipes, or let the existing feedstock's bot propose the update."
-            else
-              echo "Generating the conda-forge recipe for $TAG failed. The package itself was released; regenerate the recipe with the \`(RHIZA) CONDA RECIPE\` workflow (tag: $TAG) without republishing."
-            fi
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Publish Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -1132,7 +1005,6 @@ jobs:
           DEVCONTAINER_MSG: ${{ steps.devcontainer_link.outputs.message }}
           PYPI_MSG: ${{ steps.pypi_link.outputs.message }}
           CUSTOM_MSG: ${{ steps.custom_link.outputs.message }}
-          CONDA_MSG: ${{ steps.conda_link.outputs.message }}
         run: |
           # Get existing auto-generated release notes (gracefully handle missing release)
           EXISTING=$(gh release view "$TAG" --json body --jq '.body // ""' 2>/dev/null || echo "")
@@ -1140,7 +1012,7 @@ jobs:
           # Append links to release body
           {
             printf '%s' "$EXISTING"
-            for message in "$DEVCONTAINER_MSG" "$PYPI_MSG" "$CUSTOM_MSG" "$CONDA_MSG"; do
+            for message in "$DEVCONTAINER_MSG" "$PYPI_MSG" "$CUSTOM_MSG"; do
               if [ -n "$message" ]; then
                 printf '\n\n%s' "$message"
               fi
