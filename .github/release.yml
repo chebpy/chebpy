@@ -1,3 +1,6 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
+#
 # GitHub Release Notes Configuration
 # This file configures automatic categorization of pull requests in release notes
 # See: https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes

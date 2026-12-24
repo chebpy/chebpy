@@ -1,3 +1,5 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
 """Every module of the package imports.
 
 This file flows down via a SYNC action from the jebel-quant/rhiza repository

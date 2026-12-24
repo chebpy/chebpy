@@ -1,3 +1,6 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
+#
 # This file is part of the jebel-quant/rhiza repository
 # (https://github.com/jebel-quant/rhiza).
 #
@@ -141,7 +144,7 @@ permissions:
 # workflow's RHIZA_TASK, and moved with them by the same Renovate rule, so the release and CI
 # run one version of the check rather than two.
 env:
-  RHIZA_TASK: rhiza-task@1.16.0
+  RHIZA_TASK: rhiza-task@1.17.1
 
 jobs:
   tag:
@@ -454,7 +457,7 @@ jobs:
       # take seconds instead.
       - name: Install the cargo subcommands
         if: steps.buildable.outputs.layer == 'rust'
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-binstall,cargo-nextest,cargo-llvm-cov,cargo-deny,cargo-machete,cargo-cyclonedx
 
@@ -722,7 +725,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: jebel-quant/rhiza
-          ref: 9b5c597e1f945df932186b089ba247614a966c65
+          ref: 2e2b2f1083ff89915007bc523197a58525f215e8
           path: .rhiza-release-tools
           sparse-checkout: bundles/github/.rhiza/scripts
           persist-credentials: false
@@ -881,11 +884,11 @@ jobs:
 
       - name: Install grayskull
         if: steps.check_conda.outputs.should_generate == 'true'
-        # Pinned: grayskull 3.2 changed its default output from meta.yaml to a V1
+        # Locked by hash: grayskull 3.2 changed its default output from meta.yaml to a V1
         # recipe.yaml that needs conda-recipe-manager, so an unpinned install
         # silently broke this job (#1701). Bump deliberately, together with the
         # flags in the next step.
-        run: python -m pip install "grayskull==3.2.0"
+        run: python -m pip install --require-hashes -r .rhiza-conda-tools/.rhiza/scripts/grayskull-requirements.txt
 
       - name: Generate conda recipe with grayskull
         if: steps.check_conda.outputs.should_generate == 'true'

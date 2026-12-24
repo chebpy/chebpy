@@ -1,3 +1,5 @@
+# Copyright (c) 2025 Jebel Quant Research
+# SPDX-License-Identifier: MIT
 """The first test a freshly synced Python project has.
 
 This file flows down via a SYNC action from the jebel-quant/rhiza repository
