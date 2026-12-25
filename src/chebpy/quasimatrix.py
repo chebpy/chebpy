@@ -143,7 +143,8 @@ class Quasimatrix:
             return self.columns[key]
         if isinstance(key, slice):
             return Quasimatrix(self.columns[key])
-        raise TypeError(key)
+        msg = f"key must be an integer, a slice or a (row, column) tuple, got {key!r}"
+        raise TypeError(msg)
 
     def __len__(self) -> int:
         """Return the number of columns."""

@@ -44,15 +44,13 @@ Chebfun ──holds──▶ [ Fun, Fun, … ]      one piece per sub-interval
 ## Module layering
 
 Modules are organised into layers. **A module imports only from strictly lower
-layers** (plus, in a few noted cases, siblings in its own layer). Lower layers
-never import upper layers at module scope — see
-[Import direction](#import-direction-and-deferred-imports) for the one audited
-exception.
+layers** (plus, in a few cases, siblings in its own layer). There are no
+exceptions: see [Import direction](#import-direction).
 
 ```text
 L7  High-level API / apps   api · quasimatrix · gpr
-L6  Container + impl         chebfun · _convolution · _pointwise ·
-                             _singular_construction · _ufuncs
+L6  Container + impl         chebfun · _construction · _convolution ·
+                             _pointwise · _singular_construction · _ufuncs
 L5  Classicfun pieces        bndfun · compactfun · singfun
 L4  Interval-mapped base     classicfun
 L3  Reference reps (Onefun)  chebtech · trigtech
@@ -65,21 +63,22 @@ L0  Foundations              settings · exceptions · decorators · maps · fun
 the public surface (`chebfun`, `chebpts`, `pwc`, `trigfun`, `CompactFun`,
 `Singfun`, `Trigtech`, `Quasimatrix`, `gpr`, …).
 
-Selected module dependencies (top-level imports):
+Selected module dependencies (runtime imports):
 
 | Module | Imports |
 |--------|---------|
 | `utilities` | `decorators`, `exceptions`, `settings` |
 | `algorithms` | `decorators`, `settings`, `utilities` |
-| `chebtech` / `trigtech` | `algorithms`*/`decorators`, `plotting`, `settings`, `smoothfun`, `utilities` |
+| `chebtech` | `algorithms`, `decorators`, `exceptions`, `plotting`, `settings`, `smoothfun`, `utilities` |
+| `trigtech` | as `chebtech`, plus `chebtech` itself |
 | `classicfun` | `chebtech`, `trigtech`, `fun`, `decorators`, `exceptions`, `plotting`, `settings`, `utilities` |
-| `bndfun` / `compactfun` / `singfun` | `classicfun` (+ `exceptions`/`settings`/`utilities`/`maps`) |
-| `chebfun` | `bndfun`, `_ufuncs`, `decorators`, `exceptions`, `plotting`, `settings`, `utilities` |
-| `api` | `algorithms`, `bndfun`, `chebfun`, `settings`, `utilities` |
+| `bndfun` | `classicfun` |
+| `compactfun` | `bndfun`, `classicfun`, `exceptions`, `plotting`, `settings`, `utilities` |
+| `singfun` | `bndfun`, `classicfun`, `exceptions`, `maps`, `settings`, `utilities` |
+| `chebfun` | its five implementation modules, `bndfun`, `decorators`, `exceptions`, `plotting`, `settings`, `utilities` |
+| `api` | `algorithms`, `bndfun`, `chebfun`, `exceptions`, `settings`, `utilities` |
+| `quasimatrix` | `chebfun`, `exceptions`, `settings` |
 | `gpr` | `algorithms`, `chebfun`, `quasimatrix`, `settings` |
-
-*`trigtech` does not import `algorithms` at module scope; it defers that import
-(see below).
 
 ## The `Chebfun` implementation modules
 
@@ -88,36 +87,30 @@ The public `Chebfun` methods are **thin, documented wrappers** that delegate:
 
 | Module | Provides | Fronted by |
 |--------|----------|------------|
+| `_construction.py` | per-piece construction, choosing `Bndfun` or `CompactFun` | the standard Chebfun constructors |
 | `_convolution.py` | Hale–Townsend / Gauss–Legendre convolution | `Chebfun.conv` |
 | `_pointwise.py` | root-splitting step ops | `Chebfun.abs`, `sign`, `ceil`, `floor`, `maximum`, `minimum` |
 | `_singular_construction.py` | endpoint-singularity piece construction | the `sing=` Chebfun constructors |
 | `_ufuncs.py` | registers elementwise NumPy ufunc methods | `Chebfun.sin`, `exp`, … |
 
-These modules operate on a `Chebfun` passed in as an argument (constructing
-results via `f.__class__(...)`) and reference `Chebfun` only under
-`TYPE_CHECKING`, so importing them never creates a runtime cycle.
+`_construction` and `_singular_construction` build the list of `Fun` pieces that
+a `Chebfun` wraps. They live in this layer, not in `utilities`, because choosing
+between `Bndfun`, `CompactFun` and `Singfun` means knowing about the L5 pieces.
+None of the implementation modules imports `Chebfun` at runtime, so `chebfun` can
+import them all without creating a cycle.
 
-## Import direction and deferred imports
+## Import direction
 
-The layering rule is enforced by keeping upward references out of module scope.
-Function-local (deferred) imports are used for three reasons:
+All runtime imports between `chebpy` modules are at module scope, and none points
+to a higher layer. The import graph has no cycles, so no function-local imports
+are needed to break them.
 
-1. **Typing only** — `_convolution`, `_pointwise`, `_ufuncs` import `Chebfun`
-   under `TYPE_CHECKING`.
-2. **Breaking sibling cycles** — e.g. `singfun`/`compactfun` import `bndfun`
-   inside `restrict`; `trigtech` imports `chebtech` inside `roots`.
-3. **Lazy/optional heavy paths** — `chebfun` imports its implementation modules
-   (`_convolution`, `_pointwise`, `_singular_construction`) inside the relevant
-   methods.
+`_convolution`, `_pointwise` and `_ufuncs` do name `Chebfun` in type annotations.
+They import it under `TYPE_CHECKING` only, which has no effect at runtime.
 
-### Known exception (tech debt)
-
-`utilities.generate_funs()` contains a function-local
-`from .compactfun import CompactFun` — an **L1 module reaching up to L5**. This
-is the one genuine layering back-edge (a hidden `utilities ↔ compactfun`
-cycle), deferred so it does not manifest at import time. It is tracked in
-[issue #417](https://github.com/chebpy/chebpy/issues/417); the intended fix is
-to inject the compact constructor rather than import it here.
+Some modules import a sibling from their own layer: `trigtech` imports `chebtech`,
+`chebyshev` imports `algorithms`, `compactfun` and `singfun` import `bndfun`,
+`gpr` imports `quasimatrix`, and `chebfun` imports its implementation modules.
 
 ## Source ownership: this repo vs Rhiza
 
