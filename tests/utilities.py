@@ -41,3 +41,30 @@ def joukowsky(z):
         complex or numpy.ndarray: Result of the Joukowsky transformation.
     """
     return 0.5 * (z + 1 / z)
+
+
+def assert_line_traces(line, f, support, tol=1e-10):
+    """Assert that a plotted line samples the real function f across all of support.
+
+    Args:
+        line (matplotlib.lines.Line2D): The line drawn by the plotting method.
+        f (callable): Reference function the line should follow.
+        support (tuple): Expected first and last x-coordinates of the line.
+        tol (float): Absolute tolerance on the plotted values.
+    """
+    x, y = line.get_data()
+    assert (x[0], x[-1]) == tuple(support)
+    np.testing.assert_allclose(y, f(x), rtol=0, atol=tol)
+
+
+def assert_line_shows_coeffs(line, coeffs):
+    """Assert that a line shows coefficient magnitudes against index on a log y-axis.
+
+    Args:
+        line (matplotlib.lines.Line2D): The line drawn by the plotting method.
+        coeffs (numpy.ndarray): Coefficients in the order they should be plotted.
+    """
+    x, y = line.get_data()
+    np.testing.assert_array_equal(x, np.arange(len(coeffs)))
+    np.testing.assert_array_equal(y, np.abs(coeffs))
+    assert line.axes.get_yscale() == "log"

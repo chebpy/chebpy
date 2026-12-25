@@ -5,7 +5,6 @@ class and its factory functions.
 """
 
 import warnings
-from unittest.mock import patch
 
 import numpy as np
 import numpy.linalg as la
@@ -22,12 +21,14 @@ from chebpy.chebyshev import (
     from_roots,
     from_values,
 )
+from chebpy.settings import _preferences as prefs
 from chebpy.utilities import Interval
 
 # ---------------------------------------------------------------------------
 #  Shared / generic plotting tests
 # ---------------------------------------------------------------------------
 from tests.generic.plotting import test_plot  # noqa: F401
+from tests.utilities import assert_line_traces
 
 # ---------------------------------------------------------------------------
 #  Fixtures
@@ -108,7 +109,7 @@ class TestConstruction:
         assert np.array_equal(poly.domain, np.array(valid_interval))
 
     def test_from_coefficients_with_empty_coeffs(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"coef must contain at least one coefficient, got \[\]"):
             from_coefficients([])
 
     def test_from_coefficients_with_interval_object(self):
@@ -129,7 +130,7 @@ class TestConstruction:
         assert np.array_equal(poly.domain, np.array(domain))
 
     def test_from_values_with_empty_values(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"values must contain at least one value, got \[\]"):
             from_values([])
 
     def test_from_roots_creates_polynomial(self):
@@ -146,7 +147,7 @@ class TestConstruction:
         assert np.array_equal(poly.domain, np.array(domain))
 
     def test_from_roots_with_empty_roots(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"roots must contain at least one root, got \[\]"):
             from_roots([])
 
     def test_from_constant_creates_polynomial(self):
@@ -176,7 +177,7 @@ class TestConstruction:
         assert np.array_equal(poly.domain, np.array(domain))
 
     def test_from_constant_with_non_scalar_value(self):
-        with pytest.raises(ValueError, match=r"\[1, 2, 3\]"):
+        with pytest.raises(ValueError, match=r"c must be a scalar, got \[1, 2, 3\]"):
             from_constant([1, 2, 3])
 
     def test_from_function_creates_polynomial(self):
@@ -244,9 +245,8 @@ class TestConstruction:
         def step_function(x):
             return np.where(x > 0, 1.0, -1.0)
 
-        with patch("chebpy.chebyshev.prefs") as mock_prefs:
-            mock_prefs.maxpow2 = 4
-            mock_prefs.eps = 2.220446049250313e-16
+        with prefs:
+            prefs.maxpow2 = 4
             with warnings.catch_warnings(record=True) as w:
                 warnings.simplefilter("always")
                 poly = from_function(step_function)
@@ -324,7 +324,7 @@ class TestClassUsage:
         assert isinstance(poly.domain, np.ndarray)
 
     def test_post_init_raises_error_on_invalid_interval(self):
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="coef"):
             ChebyshevPolynomial()
 
     def test_post_init_handles_numpy_array_coeffs(self):
@@ -488,7 +488,7 @@ class TestClassUsage:
         assert np.array_equal(poly.domain, np.array(valid_interval))
 
     def test_from_coefficients_with_empty_coeffs_class_usage(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"coef must contain at least one coefficient, got \[\]"):
             from_coefficients([])
 
     def test_from_coefficients_with_interval_object_class_usage(self):
@@ -508,7 +508,7 @@ class TestClassUsage:
         assert np.array_equal(poly.domain, np.array(domain))
 
     def test_from_values_with_empty_values_class_usage(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"values must contain at least one value, got \[\]"):
             from_values([])
 
     def test_from_roots_class_usage(self):
@@ -524,7 +524,7 @@ class TestClassUsage:
         assert np.array_equal(poly.domain, np.array(domain))
 
     def test_from_roots_with_empty_roots_class_usage(self):
-        with pytest.raises(ValueError, match=r"\[\]"):
+        with pytest.raises(ValueError, match=r"roots must contain at least one root, got \[\]"):
             from_roots([])
 
     def test_round_trip_from_roots(self):
@@ -565,7 +565,7 @@ class TestClassUsage:
         assert np.array_equal(poly.domain, np.array([-2.0, 2.0]))
 
     def test_from_constant_with_non_scalar_class_usage(self):
-        with pytest.raises(ValueError, match=r"\[1, 2, 3\]"):
+        with pytest.raises(ValueError, match=r"c must be a scalar, got \[1, 2, 3\]"):
             from_constant([1, 2, 3])
 
     def test_constant_polynomial_evaluation(self):
@@ -898,13 +898,27 @@ class TestPlotting:
         _fig, ax = plt.subplots()
         poly = plotting_fixtures["simple"]
         poly.plot(ax=ax, color="r", linestyle="--", linewidth=2)
+        # 1*T0 + 2*T1 + 3*T2 = 6x^2 + 2x - 2
+        (line,) = ax.lines
+        assert_line_traces(line, lambda x: 6 * x**2 + 2 * x - 2, (-1, 1))
+        assert (line.get_color(), line.get_linestyle(), line.get_linewidth()) == ("r", "--", 2)
 
     def test_plot_custom_domain(self, plotting_fixtures):
         _fig, ax = plt.subplots()
         poly = plotting_fixtures["custom_domain"]
         poly.plot(ax=ax)
+        # the same polynomial as "simple", shifted from [-1, 1] to [0, 2]
+        (line,) = ax.lines
+        assert_line_traces(line, lambda x: 6 * (x - 1) ** 2 + 2 * (x - 1) - 2, (0, 2))
 
     def test_plot_complex_polynomial(self, plotting_fixtures):
         _fig, ax = plt.subplots()
         poly = plotting_fixtures["complex"]
         poly.plot(ax=ax)
+        # every coefficient is a multiple of 1 + 1j, so real and imaginary parts agree
+        (line,) = ax.lines
+        real, imag = line.get_data()
+        t = np.linspace(-1, 1, len(real))
+        np.testing.assert_allclose(real, 6 * t**2 + 2 * t - 2, atol=1e-12)
+        np.testing.assert_allclose(imag, real, atol=1e-12)
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("real", "imag")

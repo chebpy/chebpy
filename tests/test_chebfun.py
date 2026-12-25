@@ -43,7 +43,7 @@ from tests.generic.roots import (
     test_empty,  # noqa: F401
 )
 from tests.generic.ufuncs import test_emptycase, ufunc_parameter  # noqa: F401
-from tests.utilities import cos, eps, exp, sin
+from tests.utilities import assert_line_shows_coeffs, assert_line_traces, cos, eps, exp, sin
 
 pi = np.pi
 
@@ -83,10 +83,15 @@ class TestConstruction:
 
     def test__init__pass(self):
         fun0, fun1, fun2, *_ = self._make_funs()
-        Chebfun([fun0])
-        Chebfun([fun1])
-        Chebfun([fun2])
-        Chebfun([fun0, fun1])
+        for funs, breakpoints in (
+            ([fun0], [-1, 0]),
+            ([fun1], [0, 1]),
+            ([fun2], [-0.5, 0.5]),
+            ([fun0, fun1], [-1, 0, 1]),
+        ):
+            ff = Chebfun(funs)
+            assert list(ff.funs) == funs
+            assert np.array_equal(ff.breakpoints, breakpoints)
 
     def test__init__fail(self):
         fun0, fun1, fun2, fun3, fun4 = self._make_funs()
@@ -193,7 +198,7 @@ class TestConstruction:
             initfun(f, n=10, domain=0)
         with pytest.raises(BadFunLengthArgument):
             initfun(f, [30, 40], [-1, 1])
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="not 'list'"):
             initfun(f, [], [-2, -1, 0])
 
     def test_initfun_fixedlen_empty_domain(self):
@@ -403,7 +408,7 @@ class TestCalculusEdgeCases:
         f = chebfun(lambda x: x**3, [-1, 1])
         f0 = f.diff(0)
         assert f0 == f
-        with pytest.raises(ValueError, match="-1"):
+        with pytest.raises(ValueError, match="n must be non-negative, got -1"):
             f.diff(-1)
 
     def test_diff_higher_order(self):
@@ -444,9 +449,9 @@ class TestCalculusEdgeCases:
 
     def test_norm_invalid_p(self):
         f = chebfun(lambda x: x, [-1, 1])
-        with pytest.raises(ValueError, match="-1"):
+        with pytest.raises(ValueError, match=r"p must be positive or np\.inf, got -1"):
             f.norm(p=-1)
-        with pytest.raises(ValueError, match="0"):
+        with pytest.raises(ValueError, match=r"p must be positive or np\.inf, got 0"):
             f.norm(p=0)
 
     def test_norm_l2_multipiece(self):
@@ -732,6 +737,10 @@ class TestPlotting:
         self.f1.plot(ax=ax)
         self.f2.plot(ax=ax, color="r")
         self.f3.plot(ax=ax, color="g")
+        assert len(ax.lines) == 3
+        for line, f in zip(ax.lines, (sin, cos, exp), strict=True):
+            assert_line_traces(line, f, (-1, 1))
+        assert [line.get_color() for line in ax.lines[1:]] == ["r", "g"]
         plt.close(fig)
 
     def test_plot_infinite_domain_uses_compactfun_window(self):
@@ -746,33 +755,55 @@ class TestPlotting:
         plt.close(fig)
 
     def test_plotcoeffs(self):
+        for f in (self.f1, self.f2, self.f3):
+            fig, ax = plt.subplots()
+            f.plotcoeffs(ax=ax)
+            (line,) = ax.lines
+            assert_line_shows_coeffs(line, f.funs[0].coeffs)
+            plt.close(fig)
+
+    def test_plotcoeffs_multipiece(self):
+        # each piece contributes its own line
+        f = Chebfun.initfun_adaptive(sin, [-1, 0, 2])
         fig, ax = plt.subplots()
-        self.f1.plotcoeffs(ax=ax)
+        f.plotcoeffs(ax=ax)
+        assert len(ax.lines) == 2
+        for line, fun in zip(ax.lines, f, strict=True):
+            assert_line_shows_coeffs(line, fun.coeffs)
         plt.close(fig)
-        fig, ax = plt.subplots()
-        self.f2.plotcoeffs(ax=ax)
-        plt.close(fig)
-        fig, ax = plt.subplots()
-        self.f3.plotcoeffs(ax=ax)
 
     def test_plotcoeffs_multiple(self):
         _fig, ax = plt.subplots()
         self.f1.plotcoeffs(ax=ax)
         self.f2.plotcoeffs(ax=ax, color="r")
+        assert len(ax.lines) == 2
+        assert_line_shows_coeffs(ax.lines[0], self.f1.funs[0].coeffs)
+        assert_line_shows_coeffs(ax.lines[1], self.f2.funs[0].coeffs)
 
     def test_plot_with_options(self):
         _fig, ax = plt.subplots()
         self.f1.plot(ax=ax, color="r", linestyle="--", linewidth=2, marker="o", markersize=5)
+        (line,) = ax.lines
+        assert_line_traces(line, sin, (-1, 1))
+        assert (line.get_color(), line.get_linestyle(), line.get_linewidth()) == ("r", "--", 2)
+        assert (line.get_marker(), line.get_markersize()) == ("o", 5)
 
     def test_plotcoeffs_with_options(self):
         _fig, ax = plt.subplots()
         self.f1.plotcoeffs(ax=ax, color="g", marker="s", markersize=8, linestyle="-.")
+        (line,) = ax.lines
+        assert_line_shows_coeffs(line, self.f1.funs[0].coeffs)
+        assert (line.get_color(), line.get_linestyle()) == ("g", "-.")
+        assert (line.get_marker(), line.get_markersize()) == ("s", 8)
 
     def test_plot_multipiece(self):
         domain = np.linspace(-1, 1, 5)
         f_multi = Chebfun.initfun_adaptive(sin, domain)
         _fig, ax = plt.subplots()
         f_multi.plot(ax=ax)
+        # the pieces are drawn as one continuous line over the whole domain
+        (line,) = ax.lines
+        assert_line_traces(line, sin, (-1, 1))
 
 
 # ---------------------------------------------------------------------------
@@ -998,7 +1029,7 @@ class TestAdditionalCoverage:
 
     def test_diff_type_error(self):
         f = chebfun(lambda x: x**2)
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match=r"n must be an integer, got 1\.5"):
             f.diff(1.5)
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="n must be an integer, got '1'"):
             f.diff("1")

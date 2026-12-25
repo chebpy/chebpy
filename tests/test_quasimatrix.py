@@ -283,7 +283,7 @@ class TestMisc:
         assert A.T.T is A
 
     def test_matmul_type_error(self, A):
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match="Cannot multiply"):
             A.T @ "invalid"
 
     def test_bare_slice_indexing(self, A):
@@ -294,7 +294,7 @@ class TestMisc:
 
     def test_getitem_type_error(self, A):
         """Indexing with an unsupported key type raises TypeError."""
-        with pytest.raises(TypeError):
+        with pytest.raises(TypeError, match=r"key must be an integer, a slice or .* tuple, got 'bad_key'"):
             A["bad_key"]
 
     def test_qr_rank_deficient(self, x):
@@ -309,7 +309,7 @@ class TestMisc:
             Quasimatrix([x, y])
 
     def test_unsupported_norm(self, A):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="Unsupported norm type: 3"):
             A.norm(3)
 
 

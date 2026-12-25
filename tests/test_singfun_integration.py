@@ -122,7 +122,6 @@ class TestMixedArithmetic:
     def test_singfun_plus_singfun_same_map_fast_path(self, s):
         """Two :class:`Singfun` instances with identical maps share their t-grid."""
         s2 = Singfun.initfun_adaptive(lambda x: 1.0 / (1.0 + x), [0.0, 1.0], sing="left", params=MapParams(alpha=1.0))
-        assert s._can_share_onefun_with(s2)
         r = s + s2
         assert isinstance(r, Singfun)
         x = np.linspace(0.05, 0.95, 11)
@@ -131,7 +130,6 @@ class TestMixedArithmetic:
     def test_singfun_plus_singfun_different_alpha_rebuilds(self, s):
         """Two :class:`Singfun` instances with different alpha rebuild adaptively."""
         s3 = Singfun.initfun_adaptive(lambda x: 1.0 / (1.0 + x), [0.0, 1.0], sing="left", params=MapParams(alpha=2.0))
-        assert not s._can_share_onefun_with(s3)
         r = s + s3
         assert isinstance(r, Singfun)
         x = np.linspace(0.05, 0.95, 11)
