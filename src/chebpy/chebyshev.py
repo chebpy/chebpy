@@ -318,7 +318,8 @@ def from_coefficients(
         3.14
     """
     if len(coef) == 0:
-        raise ValueError(coef)
+        msg = f"coef must contain at least one coefficient, got {coef!r}"
+        raise ValueError(msg)
 
     return ChebyshevPolynomial(coef, domain, window, symbol)
 
@@ -348,7 +349,8 @@ def from_values(
         ValueError: If the values array is empty.
     """
     if len(values) == 0:
-        raise ValueError(values)
+        msg = f"values must contain at least one value, got {values!r}"
+        raise ValueError(msg)
 
     coef = vals2coeffs2(np.asarray(values))
     return ChebyshevPolynomial(coef, domain, window, symbol)
@@ -378,7 +380,8 @@ def from_roots(
         ValueError: If the roots array is empty.
     """
     if len(roots) == 0:
-        raise ValueError(roots)
+        msg = f"roots must contain at least one root, got {roots!r}"
+        raise ValueError(msg)
 
     coef = cheb.chebfromroots(roots)
     return ChebyshevPolynomial(coef, domain, window, symbol)
@@ -416,7 +419,8 @@ def from_constant(
         3.14
     """
     if not np.isscalar(c):
-        raise ValueError(c)
+        msg = f"c must be a scalar, got {c!r}"
+        raise ValueError(msg)
 
     # Convert integer to float to match behavior in other parts of the codebase
     if isinstance(c, int):

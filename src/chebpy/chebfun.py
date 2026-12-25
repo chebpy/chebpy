@@ -884,11 +884,13 @@ class Chebfun:
             True
         """
         if not isinstance(n, int):
-            raise TypeError(n)
+            msg = f"n must be an integer, got {n!r}"
+            raise TypeError(msg)
         if n == 0:
             return self
         if n < 0:
-            raise ValueError(n)
+            msg = f"n must be non-negative, got {n!r}"
+            raise ValueError(msg)
 
         result = self
         for _ in range(n):
@@ -1020,7 +1022,8 @@ class Chebfun:
             integral = f_pow_p.sum()
             return integral ** (1.0 / p)
         else:
-            raise ValueError(p)
+            msg = f"p must be positive or np.inf, got {p!r}"
+            raise ValueError(msg)
 
     # ----------
     #  utilities
