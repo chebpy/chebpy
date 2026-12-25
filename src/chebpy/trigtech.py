@@ -453,7 +453,7 @@ class Trigtech(Smoothfun, ABC):
         """Add a scalar or another Trigtech."""
         cls = self.__class__
         if np.isscalar(f):
-            dtype: Any = complex if np.iscomplexobj(f) else self._coeffs.dtype
+            dtype: Any = complex if np.iscomplexobj(np.asarray(f)) else self._coeffs.dtype
             cfs = np.array(self._coeffs, dtype=dtype)
             cfs[0] += f  # add to DC component
             return cls(cfs, interval=self._interval)
@@ -577,7 +577,8 @@ class Trigtech(Smoothfun, ABC):
         rts = rootsunit(ct.coeffs)
         rts = newtonroots(ct, rts)
         rts = np.clip(rts, -1.0, 1.0)
-        return np.sort(rts) if sort else rts
+        out: np.ndarray = np.sort(rts) if sort else rts
+        return out
 
     # ------------------------------------------------------------------
     #  calculus
