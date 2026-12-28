@@ -1,7 +1,7 @@
-sha: b10b07fe951e96aa0fd56e1fdda2d2117e3a564f
+sha: b7ab3bec3ccbebe9f65cc6d747aebedc0a72114f
 repo: jebel-quant/rhiza
 host: github
-ref: v1.17.0
+ref: v1.18.0
 include: []
 exclude:
 - .github/CONFIG.md
@@ -46,5 +46,5 @@ files:
 - ruff.toml
 - tests/test_rhiza_imports.py
 - tests/test_rhiza_packaging.py
-synced_at: '2026-12-24T12:59:07Z'
+synced_at: '2026-12-28T15:12:01Z'
 strategy: merge
