@@ -39,7 +39,8 @@ def find(x: np.ndarray) -> np.ndarray:
     Returns:
         numpy.ndarray: Indices of non-zero elements in the input array.
     """
-    return np.where(x)[0]
+    indices: np.ndarray = np.where(x)[0]
+    return indices
 
 
 def rootsunit(ak: np.ndarray, htol: float | None = None) -> np.ndarray:
@@ -455,7 +456,7 @@ def coeffmult(fc: np.ndarray, gc: np.ndarray) -> np.ndarray:
     ak = np.append(ak[:1], ak[1:] + ak[:0:-1]) * 0.25
     ak = ak[: fc.size]
     inputcfs = np.append(fc, gc)
-    out = np.real(ak) if np.isreal(inputcfs).all() else ak
+    out: np.ndarray = np.real(ak) if np.isreal(inputcfs).all() else ak
     return out
 
 

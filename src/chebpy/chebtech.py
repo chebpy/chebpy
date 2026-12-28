@@ -323,7 +323,7 @@ class Chebtech(Smoothfun, ABC):
         """
         cls = self.__class__
         if np.isscalar(f):
-            if np.iscomplexobj(f):
+            if np.iscomplexobj(np.asarray(f)):
                 dtype: Any = complex
             else:
                 dtype = self.coeffs.dtype
@@ -510,8 +510,8 @@ class Chebtech(Smoothfun, ABC):
         rts = newtonroots(self, rts)
         # fix problems with newton for roots that are numerically very close
         rts = np.clip(rts, -1, 1)  # if newton roots are just outside [-1,1]
-        rts = rts if not sort else np.sort(rts)
-        return rts
+        out: np.ndarray = rts if not sort else np.sort(rts)
+        return out
 
     # ----------
     #  calculus
