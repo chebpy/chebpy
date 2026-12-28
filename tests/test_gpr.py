@@ -242,6 +242,30 @@ class TestGPRSamples:
         _, _, samples = gpr(x, y, domain=[-1, 1], n_samples=5)
         assert samples.shape[1] == 5
 
+    @pytest.mark.parametrize("x", [[], [-0.5, 0.5]], ids=["prior", "posterior"])
+    def test_reproducible_samples(self, x: list[float]) -> None:
+        """A seed repeats a draw, while a supplied generator advances."""
+        points = np.linspace(-1, 1, 7)
+        rng = np.random.default_rng(42)
+        _, _, first = gpr(x, np.cos(x), domain=[-1, 1], sigma=1.0, n_samples=2, rng=rng)
+        _, _, second = gpr(x, np.cos(x), domain=[-1, 1], sigma=1.0, n_samples=2, rng=rng)
+        _, _, replay = gpr(x, np.cos(x), domain=[-1, 1], sigma=1.0, n_samples=2, rng=42)
+        np.testing.assert_allclose(first(points), replay(points))
+        assert not np.allclose(first(points), second(points))
+
+    @pytest.mark.parametrize("x", [[], [-0.5, 0.5]], ids=["prior", "posterior"])
+    def test_default_sampling_preserves_global_state(self, x: list[float]) -> None:
+        """Unseeded draws leave NumPy's legacy global random stream untouched."""
+        state = np.random.get_state()
+        gpr(x, np.cos(x), domain=[-1, 1], sigma=1.0, n_samples=1)
+        np.testing.assert_equal(np.random.get_state(), state)
+
+    def test_no_samples_preserves_generator_state(self) -> None:
+        """Computing only the mean and variance consumes no random numbers."""
+        rng = np.random.default_rng(42)
+        gpr([-0.5, 0.5], [1.0, 2.0], rng=rng)
+        assert rng.random() == np.random.default_rng(42).random()
+
     def test_prior_samples(self) -> None:
         _, _, samples = gpr([], [], domain=[-1, 1], sigma=1.0, n_samples=3)
         assert isinstance(samples, Quasimatrix)

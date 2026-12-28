@@ -252,6 +252,7 @@ def _posterior_chebfuns(
     opts: _GPROptions,
     scaling_factor: float,
     n_samples: int,
+    rng: int | np.random.Generator | None,
 ) -> tuple[Chebfun, Chebfun] | tuple[Chebfun, Chebfun, Quasimatrix]:
     """Compute posterior mean, variance, and optional samples as Chebfuns."""
     n = len(x_arr)
@@ -313,7 +314,7 @@ def _posterior_chebfuns(
         cov_post += 1e-12 * scaling_factor**2 * n * np.eye(sample_size)
         chol_s = np.linalg.cholesky(cov_post)
 
-        draws = mean_vals[:, None] + chol_s @ np.random.randn(sample_size, n_samples)
+        draws = mean_vals[:, None] + chol_s @ np.random.default_rng(rng).standard_normal((sample_size, n_samples))
         cols: list[Chebfun] = []
         for j in range(n_samples):
             cols.append(
@@ -336,6 +337,7 @@ def gpr(
     noise: float = 0.0,
     trig: bool = False,
     n_samples: int = 0,
+    rng: int | np.random.Generator | None = None,
 ) -> tuple[Chebfun, Chebfun] | tuple[Chebfun, Chebfun, Quasimatrix]:
     """Gaussian process regression returning Chebfun objects.
 
@@ -365,6 +367,8 @@ def gpr(
         n_samples: Number of independent posterior samples to draw.  When
             positive, a :class:`Quasimatrix` with *n_samples* columns is
             returned as the third element of the output tuple.
+        rng: Seed or NumPy generator for prior or posterior samples. By default,
+            sampling uses a fresh generator independent of NumPy's global state.
 
     Returns:
         ``(f_mean, f_var)`` — posterior mean and variance as Chebfun objects.
@@ -403,16 +407,17 @@ def gpr(
         f_mean = Chebfun.initconst(0.0, opts.domain)
         f_var = Chebfun.initconst(opts.sigma**2, opts.domain)
         if n_samples > 0:
-            return f_mean, f_var, _prior_samples(opts, scaling_factor, n_samples)
+            return f_mean, f_var, _prior_samples(opts, scaling_factor, n_samples, rng)
         return f_mean, f_var
 
-    return _posterior_chebfuns(x_arr, y_arr, opts, scaling_factor, n_samples)
+    return _posterior_chebfuns(x_arr, y_arr, opts, scaling_factor, n_samples, rng)
 
 
 def _prior_samples(
     opts: _GPROptions,
     scaling_factor: float,
     n_samples: int,
+    rng: int | np.random.Generator | None,
 ) -> Quasimatrix:
     """Draw samples from the GP prior (no observations)."""
     sample_size = 1000
@@ -427,7 +432,7 @@ def _prior_samples(
     chol_s = np.linalg.cholesky(k_ss)
 
     f_mean_vals = np.zeros(sample_size)
-    draws = f_mean_vals[:, None] + chol_s @ np.random.randn(sample_size, n_samples)
+    draws = f_mean_vals[:, None] + chol_s @ np.random.default_rng(rng).standard_normal((sample_size, n_samples))
 
     cols: list[Chebfun] = []
     for j in range(n_samples):
