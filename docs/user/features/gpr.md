@@ -40,11 +40,13 @@ f_mean, f_var = gpr(
 )
 ```
 
-Set `n_samples` to draw random realisations from the posterior:
+Set `n_samples` to draw realisations from the posterior. Pass an integer seed
+to repeat a draw or reuse a NumPy generator to continue its random stream.
+Sampling is independent of `np.random.seed()`.
 
 ```python
-f_mean, f_var = gpr(x_obs, y_obs, domain=[-2, 2], n_samples=5)
-# f_var is a Quasimatrix with 5 sample columns
+f_mean, f_var, samples = gpr(x_obs, y_obs, domain=[-2, 2], n_samples=5, rng=42)
+# samples is a Quasimatrix with 5 sample columns
 ```
 
 ## References
