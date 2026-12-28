@@ -25,11 +25,12 @@ class TestMapParams:
         assert p.L > 0
         assert p.alpha > 0
 
-    @pytest.mark.parametrize("kwargs", [{"L": 0.0}, {"L": -1.0}, {"alpha": 0.0}, {"alpha": -1.0}])
-    def test_rejects_non_positive(self, kwargs):
+    @pytest.mark.parametrize("name", ["L", "alpha"])
+    @pytest.mark.parametrize("value", [0.0, -1.0])
+    def test_rejects_non_positive(self, name, value):
         """Non-positive ``L`` or ``alpha`` raises :class:`ValueError`."""
-        with pytest.raises(ValueError):
-            MapParams(**kwargs)
+        with pytest.raises(ValueError, match=f"require {name} > 0"):
+            MapParams(**{name: value})
 
     def test_frozen(self):
         """The dataclass is frozen (immutable)."""
@@ -59,17 +60,17 @@ def test_implements_intervalmap_protocol(ctor):
 #  constructor validation
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
-    "ctor",
+    ("ctor", "message"),
     [
-        lambda: SingleSlitMap(1.0, 1.0),  # a == b
-        lambda: SingleSlitMap(2.0, 1.0),  # a > b
-        lambda: SingleSlitMap(0.0, 1.0, side="middle"),
-        lambda: DoubleSlitMap(1.0, 0.0),
+        (lambda: SingleSlitMap(1.0, 1.0), "require b > a"),  # a == b
+        (lambda: SingleSlitMap(2.0, 1.0), "require b > a"),  # a > b
+        (lambda: SingleSlitMap(0.0, 1.0, side="middle"), "side must be 'left' or 'right'"),
+        (lambda: DoubleSlitMap(1.0, 0.0), "require b > a"),
     ],
 )
-def test_constructor_rejects_bad_arguments(ctor):
+def test_constructor_rejects_bad_arguments(ctor, message):
     """Invalid constructor arguments raise :class:`ValueError`."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         ctor()
 
 

@@ -82,7 +82,8 @@ class Chebtech(Smoothfun, ABC):
     def initconst(cls, c: Any = None, *, interval: Any = None) -> Any:
         """Initialise a Chebtech from a constant c."""
         if not np.isscalar(c):
-            raise ValueError(c)
+            msg = f"c must be a scalar, got {c!r}"
+            raise ValueError(msg)
         if isinstance(c, int):
             c = float(c)
         return cls(np.array([c]), interval=interval)
@@ -178,7 +179,8 @@ class Chebtech(Smoothfun, ABC):
         try:
             return method[how](x)
         except KeyError as err:
-            raise ValueError(how) from err
+            msg = f"how must be 'clenshaw' or 'bary', got {how!r}"
+            raise ValueError(msg) from err
 
     def __call__clenshaw(self, x: Any) -> Any:
         """Evaluate at *x* using Clenshaw recurrence on the coefficients."""

@@ -29,19 +29,6 @@ from chebpy.decorators import (
 class TestCache:
     """Tests for the cache decorator."""
 
-    def test_cache_stores_result(self):
-        """Test that a cached method stores its result in _cache."""
-
-        class Obj:
-            @cache
-            def compute(self):
-                return 42
-
-        obj = Obj()
-        result = obj.compute()
-        assert result == 42
-        assert obj._cache["compute"] == 42
-
     def test_cache_returns_stored_value(self):
         """Test that subsequent calls return the cached value without recomputing."""
         call_count = 0
@@ -75,21 +62,25 @@ class TestCache:
         assert b.compute() == 2
 
     def test_cache_second_method_shares_existing_cache(self):
-        """Test that a second cached method adds its entry to an existing _cache."""
+        """Test that two cached methods on one object do not overwrite each other."""
+        calls = []
 
         class Obj:
             @cache
             def first(self):
+                calls.append("first")
                 return 1
 
             @cache
             def second(self):
+                calls.append("second")
                 return 2
 
         obj = Obj()
-        assert obj.first() == 1
-        assert obj.second() == 2
-        assert obj._cache == {"first": 1, "second": 2}
+        for _ in range(2):
+            assert obj.first() == 1
+            assert obj.second() == 2
+        assert calls == ["first", "second"]
 
 
 # ---------------------------------------------------------------------------
@@ -287,7 +278,7 @@ class TestCastArgToChebfun:
             @classmethod
             def initconst(cls, val, support):
                 obj = cls()
-                obj._val = val
+                obj.val = val
                 return obj
 
             @cast_arg_to_chebfun
@@ -297,7 +288,7 @@ class TestCastArgToChebfun:
         obj = FakeChebfun()
         result = obj.add(5.0)
         assert isinstance(result, FakeChebfun)
-        assert result._val == 5.0
+        assert result.val == 5.0
 
     def test_same_type_argument_passes_through(self):
         """Test that an argument of the same class passes through unchanged."""

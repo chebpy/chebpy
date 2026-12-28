@@ -584,11 +584,15 @@ class TestEdgeCases:
         assert isinstance(h, CompactFun)
         assert h.tail_right == pytest.approx(3.0, abs=1e-12)
 
-    def test_other_tails_non_scalar_returns_zero(self) -> None:
+    def test_add_bndfun_leaves_tails_unchanged(self) -> None:
         # A non-CompactFun, non-scalar operand is treated as zero-tailed.
-        f = CompactFun.initconst(1.0, (0.0, np.inf))
-        bnd = Bndfun.initconst(2.0, Interval(0.0, 1.0))
-        assert f._other_tails(bnd) == (0.0, 0.0)
+        compact = CompactFun.initfun_adaptive(np.sin, (-1.0, 2.0))
+        bnd = Bndfun.initfun_adaptive(np.cos, Interval(-1.0, 2.0))
+        h = compact + bnd
+        assert isinstance(h, CompactFun)
+        assert (h.tail_left, h.tail_right) == (compact.tail_left, compact.tail_right)
+        x = np.linspace(-1.0, 2.0, 21)
+        np.testing.assert_allclose(h(x), np.sin(x) + np.cos(x), atol=1e-10)
 
     def test_mixed_bndfun_compactfun_rebuilds_on_dominant(self) -> None:
         # A finite CompactFun and a Bndfun on the same interval are different

@@ -217,11 +217,14 @@ def test_domain_init():
     4. NumPy arrays with more than two elements
     5. NumPy linspace arrays
     """
-    Domain([-2, 1])
-    Domain([-2, 0, 1])
-    Domain(np.array([-2, 1]))
-    Domain(np.array([-2, 0, 1]))
-    Domain(np.linspace(-10, 10, 51))
+    for breakpoints in (
+        [-2, 1],
+        [-2, 0, 1],
+        np.array([-2, 1]),
+        np.array([-2, 0, 1]),
+        np.linspace(-10, 10, 51),
+    ):
+        assert np.array_equal(np.asarray(Domain(breakpoints)), breakpoints)
 
 
 def test_domain_init_disallow():
@@ -461,14 +464,14 @@ def test_domain_from_chebfun():
 
     This test verifies that the from_chebfun class method correctly creates
     a Domain object from a Chebfun object. It creates a Chebfun with a
-    specific domain (using linspace) and then creates a Domain from it.
-
-    The test simply checks that the operation completes without errors,
-    implicitly verifying that the resulting Domain has the same breakpoints
-    as the Chebfun.
+    specific domain (using linspace) and checks that the resulting Domain has
+    the same breakpoints.
     """
-    ff = chebfun(lambda x: np.cos(x), np.linspace(-10, 10, 11))
-    Domain.from_chebfun(ff)
+    breakpoints = np.linspace(-10, 10, 11)
+    ff = chebfun(lambda x: np.cos(x), breakpoints)
+    dom = Domain.from_chebfun(ff)
+    assert isinstance(dom, Domain)
+    assert np.array_equal(np.asarray(dom), breakpoints)
 
 
 def test_domain_breakpoints_in():

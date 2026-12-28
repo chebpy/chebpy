@@ -162,7 +162,8 @@ class Trigtech(Smoothfun, ABC):
     def initconst(cls, c: Any = None, *, interval: Any = None) -> "Trigtech":
         """Initialise a Trigtech from a constant *c*."""
         if not np.isscalar(c):
-            raise ValueError(c)
+            msg = f"c must be a scalar, got {c!r}"
+            raise ValueError(msg)
         if isinstance(c, int):
             c = float(c)
         return cls(np.array([c]), interval=interval)

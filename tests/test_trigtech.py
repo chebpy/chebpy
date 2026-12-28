@@ -15,6 +15,7 @@ from chebpy.settings import DefaultPreferences
 from chebpy.settings import _preferences as prefs
 from chebpy.trigtech import Trigtech, _trig_adaptive
 from chebpy.utilities import Interval
+from tests.utilities import assert_line_shows_coeffs, assert_line_traces
 
 mpl.use("Agg")
 
@@ -63,9 +64,9 @@ class TestConstruction:
         assert isinstance(f(0.0), float)
 
     def test_initconst_non_scalar_raises(self):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"c must be a scalar, got .*\[1"):
             Trigtech.initconst([1, 2, 3])
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match=r"c must be a scalar, got .*\[1"):
             Trigtech.initconst(np.array([1, 2, 3]))
 
     def test_initvalues_roundtrip(self):
@@ -427,7 +428,7 @@ class TestUtilities:
         assert f is not g
         assert np.max(np.abs(f.coeffs - g.coeffs)) == 0.0
         # Mutating the copy doesn't affect the original
-        g._coeffs[0] += 1.0
+        g.coeffs[0] += 1.0
         assert np.max(np.abs(f.coeffs - g.coeffs)) != 0.0
 
     def test_real_of_real(self):
@@ -483,13 +484,6 @@ class TestUtilities:
         f = Trigtech.initfun_fixedlen(lambda x: cos(4 * pi * x), n)
         pts = Trigtech._trigpts(n)
         assert np.max(np.abs(f.values() - cos(4 * pi * pts))) < _tol(n)
-
-    def test_coeffs_to_plotorder(self):
-        f = Trigtech.initfun_adaptive(lambda x: cos(pi * x))
-        dc_centered = f._coeffs_to_plotorder()
-        assert np.max(np.abs(dc_centered - np.fft.fftshift(f.coeffs))) == 0.0
-        # DC should be in the middle
-        assert abs(dc_centered[len(dc_centered) // 2]) < 10 * eps  # DC ≈ 0 for cos
 
 
 # ---------------------------------------------------------------------------
@@ -556,7 +550,7 @@ class TestClassicfunIntegration:
 
 
 # ---------------------------------------------------------------------------
-# Plotting (smoke tests only, no visual assertions)
+# Plotting
 # ---------------------------------------------------------------------------
 
 
@@ -565,12 +559,20 @@ class TestPlotting:
         f = Trigtech.initfun_adaptive(lambda x: cos(pi * x))
         fig, ax = plt.subplots()
         f.plot(ax=ax)
+        (line,) = ax.lines
+        assert_line_traces(line, lambda x: cos(pi * x), (-1, 1))
         plt.close(fig)
 
     def test_plotcoeffs(self):
-        f = Trigtech.initfun_adaptive(lambda x: cos(pi * x))
+        # the constant term dominates, so its position on the axis is unambiguous
+        f = Trigtech.initfun_adaptive(lambda x: 5 + cos(pi * x))
         fig, ax = plt.subplots()
         f.plotcoeffs(ax=ax)
+        (line,) = ax.lines
+        assert_line_shows_coeffs(line, np.fft.fftshift(f.coeffs))
+        # frequencies run from most negative to most positive, with DC in the centre
+        magnitudes = line.get_ydata()
+        assert np.argmax(magnitudes) == f.size // 2
         plt.close(fig)
 
 

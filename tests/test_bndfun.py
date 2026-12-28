@@ -30,7 +30,7 @@ from tests.generic.complex import (  # noqa: F401
 )
 from tests.generic.plotting import test_plot, test_plot_complex  # noqa: F401
 from tests.generic.ufuncs import test_emptycase, ufunc_parameter  # noqa: F401
-from tests.utilities import cos, eps, exp, pi, sin
+from tests.utilities import assert_line_shows_coeffs, cos, eps, exp, pi, sin
 
 # Ensure reproducibility
 rng = np.random.default_rng(0)
@@ -111,12 +111,12 @@ class TestClassUsage:
         assert b2.size == cfs.size
 
     def test_call_bary(self):
-        self.ff(self.xx, "bary")
-        self.ff(self.xx, how="bary")
+        np.testing.assert_allclose(self.ff(self.xx, "bary"), self.f(self.xx), atol=1e-12)
+        np.testing.assert_allclose(self.ff(self.xx, how="bary"), self.f(self.xx), atol=1e-12)
 
     def test_call_clenshaw(self):
-        self.ff(self.xx, "clenshaw")
-        self.ff(self.xx, how="clenshaw")
+        np.testing.assert_allclose(self.ff(self.xx, "clenshaw"), self.f(self.xx), atol=1e-12)
+        np.testing.assert_allclose(self.ff(self.xx, how="clenshaw"), self.f(self.xx), atol=1e-12)
 
     def test_call_bary_vs_clenshaw(self):
         b = self.ff(self.xx, "clenshaw")
@@ -124,9 +124,9 @@ class TestClassUsage:
         assert np.max(np.abs(b - c)) <= 2e2 * eps
 
     def test_call_raises(self):
-        with pytest.raises(ValueError, match="notamethod"):
+        with pytest.raises(ValueError, match="how must be 'clenshaw' or 'bary', got 'notamethod'"):
             self.ff(self.xx, "notamethod")
-        with pytest.raises(ValueError, match="notamethod"):
+        with pytest.raises(ValueError, match="how must be 'clenshaw' or 'bary', got 'notamethod'"):
             self.ff(self.xx, how="notamethod")
 
     def test_restrict(self):
@@ -287,6 +287,10 @@ class TestPlotting:
         _fig, ax = plt.subplots()
         self.f0.plotcoeffs(ax=ax)
         self.f1.plotcoeffs(ax=ax, color="r")
+        assert len(ax.lines) == 2
+        assert_line_shows_coeffs(ax.lines[0], self.f0.coeffs)
+        assert_line_shows_coeffs(ax.lines[1], self.f1.coeffs)
+        assert ax.lines[1].get_color() == "r"
 
 
 # ---------------------------------------------------------------------------

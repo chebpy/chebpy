@@ -497,10 +497,12 @@ class TestAdaptiveVscale:
             xj = round(-1 + j * 0.2, 10)
             with warnings.catch_warnings():
                 warnings.simplefilter("error")
-                chebfun(
+                f = chebfun(
                     lambda t, _xj=xj: np.maximum(0, 1 - 5 * np.abs(t - _xj)),
                     bkpts,
                 )
+            # a hat function is 1 at its own breakpoint and 0 at all the others
+            np.testing.assert_allclose(f(np.array(bkpts)), np.arange(11) == j, atol=1e-13)
 
 
 # ---------------------------------------------------------------------------
