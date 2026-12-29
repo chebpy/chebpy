@@ -89,7 +89,9 @@ typechecker = "both"
 # about a written version through one fixture that skips when it is derived (six skips
 # here), and adds the "a version is declared, statically or dynamically" check in their
 # place.
-pytest-rhiza = "pytest-rhiza==0.6.0"
+#
+# Raised 0.6.0 -> 0.9.0 to pick up the newer checks; 0.6.0 stays the oldest that works here.
+pytest-rhiza = "pytest-rhiza==0.9.0"
 
 # Not set, on purpose -- each already equals `uvx rhiza-task print <key>`, so naming it
 # would only create a second place to keep in sync:
