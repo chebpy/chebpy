@@ -1,7 +1,7 @@
-sha: b7ab3bec3ccbebe9f65cc6d747aebedc0a72114f
+sha: 153920d429fdc9508997b70c25aa67ab83b7c57e
 repo: jebel-quant/rhiza
 host: github
-ref: v1.18.0
+ref: v1.18.1
 include: []
 exclude:
 - .github/CONFIG.md
@@ -35,7 +35,6 @@ files:
 - .gitignore
 - .pre-commit-config.yaml
 - .python-version
-- .rhiza/scripts/release_publish.py
 - .rhiza/semgrep.yml
 - Makefile
 - cliff.toml
@@ -46,5 +45,5 @@ files:
 - ruff.toml
 - tests/test_rhiza_imports.py
 - tests/test_rhiza_packaging.py
-synced_at: '2026-12-28T15:12:01Z'
+synced_at: '2026-12-30T13:27:16Z'
 strategy: merge

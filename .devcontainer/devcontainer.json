@@ -1,6 +1,6 @@
 {
     "name": "Python Dev (Rhiza)",
-    "image": "mcr.microsoft.com/devcontainers/python:3.14",
+    "image": "mcr.microsoft.com/devcontainers/python:3.15@sha256:6e261c4a01a94ab86485a6b9d08083c3e968ea51440c0c24b6efaa771c33312d",
     "hostRequirements": {
         "cpus": 4
     },
@@ -8,7 +8,7 @@
         "ghcr.io/devcontainers/features/github-cli:1": {},
         "ghcr.io/devcontainers/features/copilot-cli:1": {},
         "ghcr.io/devcontainers/features/node:2": {},
-        "ghcr.io/devcontainers/features/docker-in-docker:3": {
+        "ghcr.io/devcontainers/features/docker-in-docker:4": {
             "moby": false
         }
     },
@@ -36,7 +36,6 @@
                 "ms-python.vscode-pylance",
                 // Marimo/Notebooks
                 "marimo-team.vscode-marimo",
-                "marimo-ai.marimo-vscode",
                 // Linting and Formatting
                 "charliermarsh.ruff",
                 "tamasfe.even-better-toml",

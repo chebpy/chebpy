@@ -73,9 +73,9 @@ echo "✓ Dependencies installed successfully"
 
 # Install Marimo tool for notebook editing with fallback
 echo "📓 Installing Marimo notebook tool..."
-if ! "$UV_BIN" tool install marimo 2>/dev/null; then
+if ! "$UV_BIN" tool install marimo==0.26.1 2>/dev/null; then
     echo "⚠️  WARNING: Marimo installation failed (non-critical)"
-    echo "   You can manually install later with: uv tool install marimo"
+    echo "   Run uv tool install marimo==0.26.1 to install it later"
     echo "   Continuing with bootstrap..."
 else
     echo "✓ Marimo installed successfully"
