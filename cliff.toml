@@ -11,7 +11,7 @@
 # in the generated entries, and both GitHub and GitLab auto-link bare `#123`
 # references when rendering Markdown inside a repository. Downstream projects
 # that want richer links (full URLs, contributor handles) can enable
-# git-cliff's remote integration — see https://git-cliff.org/docs/integration.
+# git-cliff's remote integration — see https://git-cliff.org/docs/configuration/remote.
 #
 # Reference: https://git-cliff.org/docs/configuration
 
@@ -27,7 +27,7 @@ and entries are generated from [Conventional Commits](https://www.conventionalco
 
 """
 # The body is a Tera template rendered once per release.
-# https://keats.github.io/tera/docs/#introduction
+# https://git-cliff.org/docs/templating/syntax
 body = """
 {% if version %}\
     ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}

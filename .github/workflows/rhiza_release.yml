@@ -130,7 +130,7 @@ permissions:
 # workflow's RHIZA_TASK, and moved with them by the same Renovate rule, so the release and CI
 # run one version of the check rather than two.
 env:
-  RHIZA_TASK: rhiza-task@1.18.0
+  RHIZA_TASK: rhiza-task@1.21.0
 
 jobs:
   tag:
@@ -143,7 +143,7 @@ jobs:
       tag: ${{ steps.set_tag.outputs.tag }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -232,6 +232,7 @@ jobs:
         with:
           # No cache in a release: a tag-triggered job must not restore one a PR run wrote.
           enable-cache: false
+          version: "0.14.0"
 
       - name: Ensure release version is newer than latest published
         env:
@@ -241,7 +242,7 @@ jobs:
           # highest version already released. A diverged branch with a stale pyproject.toml
           # can otherwise publish an older version (e.g. v0.3.3 after v0.4.0). The bump
           # tooling enforces the same rule; this guards manually-pushed tags too.
-          git tag -l 'v*' | uv run --with packaging --no-project python3 -c '
+          git tag -l 'v*' | uv run --with packaging==26.4 --no-project python3 -c '
           import sys
           from packaging.version import Version, InvalidVersion
 
@@ -289,9 +290,10 @@ jobs:
       buildable: ${{ steps.buildable.outputs.buildable }}
       layer: ${{ steps.buildable.outputs.layer }}
       artifacts: ${{ steps.buildable.outputs.artifacts }}
+      manifest: ${{ steps.buildable.outputs.manifest }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -352,7 +354,7 @@ jobs:
           # Normalize tag version to PEP 440 format for comparison.
           # Tags use semver format (e.g., 0.11.1-beta.1) while uv version --short
           # returns PEP 440 normalized format (e.g., 0.11.1b1).
-          NORMALIZED_TAG=$(uv run --with packaging --no-project python3 -c "from packaging.version import Version; print(Version('$TAG_VERSION'))")
+          NORMALIZED_TAG=$(uv run --with packaging==26.4 --no-project python3 -c "from packaging.version import Version; print(Version('$TAG_VERSION'))")
 
           # A project may derive its version from the VCS rather than write one: PEP 621's
           # `dynamic = ["version"]` with a backend plugin such as hatch-vcs. There is then
@@ -361,7 +363,7 @@ jobs:
           # which would fail every release of such a project. The tag-versus-version check
           # moves to "Verify built distribution matches the tag" below, which is where a
           # derived version can actually be wrong.
-          DYNAMIC=$(uv run --with tomli --no-project python3 -c "
+          DYNAMIC=$(uv run --with tomli==2.5.0 --no-project python3 -c "
           import pathlib, tomli
           project = tomli.loads(pathlib.Path('pyproject.toml').read_text()).get('project') or {}
           print('dynamic' if 'version' in (project.get('dynamic') or []) else 'written')")
@@ -443,7 +445,7 @@ jobs:
       # take seconds instead.
       - name: Install the cargo subcommands
         if: steps.buildable.outputs.layer == 'rust'
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-binstall,cargo-nextest,cargo-llvm-cov,cargo-deny,cargo-machete,cargo-cyclonedx
 
@@ -482,7 +484,7 @@ jobs:
           # and closes the gap between what the step above read and what `uv build`
           # actually produced.
           TAG_VERSION="${TAG#v}"
-          uv run --with packaging --no-project python3 -c '
+          uv run --with packaging==26.4 --no-project python3 -c '
           import pathlib
           import sys
 
@@ -629,7 +631,7 @@ jobs:
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -645,17 +647,19 @@ jobs:
         with:
           # No cache in a release: a tag-triggered job must not restore one a PR run wrote.
           enable-cache: false
+          version: "0.14.0"
 
       - name: Generate release notes with git-cliff
-        run: uvx git-cliff --latest --output RELEASE_NOTES.md
+        run: uvx git-cliff@2.14.2 --latest --output RELEASE_NOTES.md
 
       - name: Download SBOM artifact
-        # Downloads sbom.cdx.json and its attestation bundle into sbom/
+        # Downloads sbom.cdx.json and its attestation bundle into sbom/. Without a manifest
+        # the build job uploads none; otherwise a failed download must stop the release.
+        if: needs.build.outputs.manifest == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sbom
           path: sbom
-        continue-on-error: true
 
       - name: Download dist artifact
         # Brings in provenance.intoto.jsonl (and the built distributions) staged
@@ -694,7 +698,7 @@ jobs:
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -705,17 +709,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Checkout publisher guards
-        # Independent of the caller's release tag: old tags need not contain helpers.
-        # Upgrade only to an already-published immutable script revision, never a future release tag.
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: Install uv
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
-          repository: jebel-quant/rhiza
-          ref: 2e2b2f1083ff89915007bc523197a58525f215e8
-          path: .rhiza-release-tools
-          sparse-checkout: bundles/github/.rhiza/scripts
-          persist-credentials: false
+          # No cache in a release: a tag-triggered job must not restore one a PR run wrote.
+          enable-cache: false
+          version: "0.14.0"
 
+      # The three guards below are rhiza-task tasks (#1980), run at this workflow's own pin,
+      # so an old release tag gets the current guards. They read the step environment.
       - name: Validate publisher configuration
         id: publisher
         env:
@@ -725,8 +727,7 @@ jobs:
           LAYER: ${{ needs.build.outputs.layer }}
           ARTIFACTS: ${{ needs.build.outputs.artifacts }}
           TAG: ${{ needs.tag.outputs.tag }}
-        run: |
-          python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py validate-publisher
+        run: uvx "$RHIZA_TASK" validate-publisher --strict
 
       - name: Download dist artifact
         if: steps.publisher.outputs.should_publish == 'true'
@@ -740,8 +741,7 @@ jobs:
         env:
           ARTIFACTS_DIR: ${{ github.workspace }}/release-dist
           RELEASE_PUBLISHER: ${{ steps.publisher.outputs.publisher }}
-        run: |
-          python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py require-distributions
+        run: uvx "$RHIZA_TASK" require-distributions --strict
 
       - name: Remove non-distribution files before publish
         # The dist artifact also carries the SLSA provenance bundle (staged for
@@ -808,8 +808,7 @@ jobs:
         if: steps.publisher.outputs.should_publish == 'true' && steps.publisher.outputs.publisher == 'custom'
         env:
           ARTIFACT_URL: ${{ steps.custom_publish.outputs.artifact-url }}
-        run: |
-          python3 .rhiza-release-tools/bundles/github/.rhiza/scripts/release_publish.py validate-artifact-url
+        run: uvx "$RHIZA_TASK" validate-artifact-url --strict
 
   devcontainer:
     name: Publish Devcontainer Image
@@ -825,7 +824,7 @@ jobs:
       image_name: ${{ steps.image_name.outputs.image_name }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -932,7 +931,7 @@ jobs:
       contents: write   # Needed to undraft/publish the GitHub release
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 

@@ -107,7 +107,7 @@ repos:
         groups: ["python", "lint", "slow"]
 
   - repo: https://github.com/Jebel-Quant/rhiza-hooks
-    rev: 1a37b31414032a587273e9d40da75710c4e9ca32  # frozen: v2.0.1
+    rev: de5a1c3f25e75d9d77c6586face1e0dc640415b1  # frozen: v2.1.0
     hooks:
       # Migrated from rhiza
       - id: check-rhiza-workflow-names
