@@ -12,6 +12,12 @@ line-length = 120
 exclude = ["**/[{][{]*/", "**/*[}][}]*/"]
 
 [lint]
+# Preview is on for the linter only, and only for rules named by their exact code in
+# extend-select. Keep it under [lint]: at the top level it would also switch on the
+# preview formatter and reformat files.
+preview = true
+explicit-preview-rules = true
+
 # Available rule sets in Ruff:
 # A: flake8-builtins - Check for python builtins being used as variables or parameters
 # B: flake8-bugbear - Find likely bugs and design problems
@@ -83,6 +89,7 @@ extend-select = [
     "S",     # flake8-bandit - Find security issues
     "TRY",   # flake8-try-except-raise - Try/except/raise checks
     "ICN",   # flake8-import-conventions - Import convention enforcement
+    "PLW1514", # unspecified-encoding (preview) - Text files name their encoding
 ]
 
 # Deliberately NOT enabled — exclusions are decisions, not omissions.
@@ -90,6 +97,7 @@ extend-select = [
 # ERA: templates, notebooks, and shipped configs legitimately carry commented-out example code
 # T10: stray breakpoints/pdb imports would fail local pre-commit mid-debugging; review catches leftovers
 # PL: Pylint family is large and opinionated (magic values, arg counts) — high noise for a template repo
+#     (PLW1514 alone is enabled above)
 # FBT: boolean positional flags (e.g. dry_run=True) are idiomatic in our test/make drivers
 # COM: trailing-comma layout is owned by `ruff format`
 # ISC: implicit string concatenation is handled/conflicted by `ruff format`

@@ -85,3 +85,28 @@ rules:
     severity: WARNING
     metadata:
       category: maintainability
+
+  # ----------------------------
+  # Portability
+  # ----------------------------
+
+  # Ruff's PLW1514 covers open() and Path(...).read_text(), but only where it can infer the
+  # type. This matches the two pathlib methods by name, so `path.read_text()` is caught too.
+  - id: text-file-without-encoding
+    patterns:
+      - pattern-either:
+          - pattern: $PATH.read_text(...)
+          - pattern: $PATH.write_text(...)
+      - pattern-not: $PATH.read_text(..., encoding=$ENC, ...)
+      - pattern-not: $PATH.write_text(..., encoding=$ENC, ...)
+      - pattern-not: $PATH.read_text($ENC, ...)
+      - pattern-not: $PATH.write_text($DATA, $ENC, ...)
+      - pattern-not: $PATH.read_text(..., **$KWARGS)
+      - pattern-not: $PATH.write_text(..., **$KWARGS)
+    message: |
+      Before Python 3.15 the default text encoding depends on the machine's
+      locale. Name it: path.read_text(encoding="utf-8").
+    languages: [python]
+    severity: WARNING
+    metadata:
+      category: portability
