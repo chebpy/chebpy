@@ -1,5 +1,5 @@
 repository: "jebel-quant/rhiza"
-ref: "v1.18.1"
+ref: "v1.19.0"
 
 profiles:
   - github-project
